@@ -1,5 +1,6 @@
 #import "Extras.h"
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -1327,6 +1328,496 @@ static void hookedBadgeLayout(UIView *self, SEL sel) {
     }
 }
 
+#pragma mark - Control Center styling
+
+static BOOL ccEnabled;
+static BOOL ccRGBEnabled;
+static BOOL ccShimmerEnabled;
+static BOOL ccColoredIcons;
+static CGFloat ccShimmerSpeedValue = 2.0;
+static CGFloat ccShimmerStrengthValue = 0.35;
+static CGFloat ccTintOpacityValue = 0.18;
+static UIColor *ccStaticColor;
+static NSDictionary *ccPrefs;
+static NSHashTable<UIView *> *ccContainers;
+static NSHashTable<UIView *> *ccButtons;
+static NSHashTable<UIView *> *ccRoundButtons;
+static NSHashTable<UIView *> *ccSliders;
+static CADisplayLink *ccLink;
+static double ccPhase;
+static CFTimeInterval ccLastTick;
+static const NSInteger ccTintTag = 0x43435449;
+static const NSInteger ccShimmerTag = 0x43435348;
+static const NSInteger ccFillTag = 0x43434649;
+static char ccOrigGlyphKey;
+static char ccOrigRoundSelKey;
+static char ccOrigRoundAltKey;
+static char ccOrigRoundNormalKey;
+static char ccOrigGlyphImageKey;
+static char ccOrigGlyphContainerImageKey;
+static char ccOrigGlyphTintKey;
+static char ccOrigGlyphContainerTintKey;
+static Ivar ivarCCClip;
+static Ivar ivarCCRoundSel;
+static Ivar ivarCCRoundAlt;
+static Ivar ivarCCRoundNormal;
+static Ivar ivarCCRoundGlyph;
+static Ivar ivarCCRoundSelGlyph;
+
+static void (*originalCCButtonLayout)(UIView *, SEL);
+static void (*originalCCRoundLayout)(UIView *, SEL);
+static void (*originalCCSliderLayout)(UIView *, SEL);
+static void (*originalCCMRUSliderLayout)(UIView *, SEL);
+static void (*originalCCContentLayout)(UIView *, SEL);
+
+static void ccApplyGlyphImageView(UIImageView *iv, UIColor *color, BOOL on, const void *imageKey, const void *tintKey);
+
+static double ccDoubleValue(id value, double fallback) {
+    return [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : fallback;
+}
+
+static double ccClampedDouble(id value, double fallback, double lo, double hi) {
+    double v = ccDoubleValue(value, fallback);
+    if (!isfinite(v)) v = fallback;
+    return fmin(hi, fmax(lo, v));
+}
+
+static UIColor *ccHexColor(id value) {
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *hex = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([hex hasPrefix:@"#"]) hex = [hex substringFromIndex:1];
+    if (hex.length != 6) return nil;
+    unsigned rgb = 0;
+    NSScanner *scanner = [NSScanner scannerWithString:hex];
+    if (![scanner scanHexInt:&rgb]) return nil;
+    return [UIColor colorWithRed:(rgb >> 16) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1.0];
+}
+
+static UIColor *ccColorForPhase(double phase) {
+    NSString *palette = [ccPrefs[@"RGBPalette"] isKindOfClass:NSString.class] ? ccPrefs[@"RGBPalette"] : @"rainbow";
+    if ([palette isEqualToString:@"pastel"]) {
+        return [UIColor colorWithHue:phase saturation:0.42 brightness:1.0 alpha:1.0];
+    }
+    if ([palette isEqualToString:@"warm"]) {
+        double t = 0.5 - 0.5 * cos(phase * 2.0 * M_PI);
+        double hue = fmod(-0.08 + 0.22 * t + 1.0, 1.0);
+        return [UIColor colorWithHue:hue saturation:0.85 brightness:1.0 alpha:1.0];
+    }
+    return [UIColor colorWithHue:phase saturation:0.84 brightness:1.0 alpha:1.0];
+}
+
+static UIColor *ccCurrentColor(void) {
+    if (ccRGBEnabled) return ccColorForPhase(ccPhase);
+    return ccStaticColor ?: [UIColor systemBlueColor];
+}
+
+static UIView *ccIvarView(id obj, Ivar iv) {
+    if (!obj || !iv) return nil;
+    id value = object_getIvar(obj, iv);
+    return [value isKindOfClass:UIView.class] ? value : nil;
+}
+
+static BOOL ccReadBoolIvar(id obj, const char *name) {
+    Ivar iv = class_getInstanceVariable([obj class], name);
+    if (!iv) return NO;
+    return *(BOOL *)((char *)(__bridge void *)obj + ivar_getOffset(iv));
+}
+
+static CGFloat ccReadFloatIvar(id obj, const char *name) {
+    Ivar iv = class_getInstanceVariable([obj class], name);
+    if (!iv) return 0.0;
+    return *(CGFloat *)((char *)(__bridge void *)obj + ivar_getOffset(iv));
+}
+
+static void ccRestoreBackground(UIView *view, const void *key) {
+    if (!view) return;
+    id saved = objc_getAssociatedObject(view, key);
+    if (!saved) return;
+    view.backgroundColor = saved == NSNull.null ? nil : (UIColor *)saved;
+    objc_setAssociatedObject(view, key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static void ccSetBackground(UIView *view, const void *key, UIColor *color) {
+    if (!view) return;
+    if (!objc_getAssociatedObject(view, key)) {
+        objc_setAssociatedObject(view, key, view.backgroundColor ?: (id)NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    view.backgroundColor = color;
+}
+
+static UIColor *ccNormalRoundColor(void) {
+    static UIColor *color;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        color = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+            if (traits.userInterfaceStyle == UIUserInterfaceStyleDark) {
+                return [UIColor colorWithWhite:1.0 alpha:0.24];
+            }
+            return [UIColor colorWithWhite:0.0 alpha:0.12];
+        }];
+    });
+    return color;
+}
+
+static void ccApplyButton(UIView *button) {
+    SEL setSel = NSSelectorFromString(@"setGlyphColor:");
+    SEL getSel = NSSelectorFromString(@"glyphColor");
+    if (![button respondsToSelector:setSel]) return;
+    if (!ccEnabled) {
+        id saved = objc_getAssociatedObject(button, &ccOrigGlyphKey);
+        if (saved) {
+            ((void (*)(id, SEL, id))objc_msgSend)(button, setSel, saved == NSNull.null ? nil : saved);
+            objc_setAssociatedObject(button, &ccOrigGlyphKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return;
+    }
+    if (!objc_getAssociatedObject(button, &ccOrigGlyphKey)) {
+        id current = [button respondsToSelector:getSel] ? ((id (*)(id, SEL))objc_msgSend)(button, getSel) : nil;
+        objc_setAssociatedObject(button, &ccOrigGlyphKey, current ?: (id)NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    UIColor *glyphColor = ccColoredIcons ? ccCurrentColor() : [UIColor whiteColor];
+    id current = [button respondsToSelector:getSel] ? ((id (*)(id, SEL))objc_msgSend)(button, getSel) : nil;
+    if (![current isEqual:glyphColor]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(button, setSel, glyphColor);
+    }
+}
+
+static void ccApplyGlyphImageView(UIImageView *iv, UIColor *color, BOOL on, const void *imageKey, const void *tintKey) {
+    if (!iv) return;
+    if (!on) {
+        id savedImg = objc_getAssociatedObject(iv, imageKey);
+        if (savedImg) {
+            iv.image = savedImg == NSNull.null ? nil : (UIImage *)savedImg;
+            objc_setAssociatedObject(iv, imageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        id savedTint = objc_getAssociatedObject(iv, tintKey);
+        if (savedTint) {
+            iv.tintColor = savedTint == NSNull.null ? nil : (UIColor *)savedTint;
+            objc_setAssociatedObject(iv, tintKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return;
+    }
+    UIImage *img = iv.image;
+    if (!objc_getAssociatedObject(iv, imageKey)) {
+        objc_setAssociatedObject(iv, imageKey, img ?: (id)NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(iv, tintKey, iv.tintColor ?: (id)NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (img && img.renderingMode != UIImageRenderingModeAlwaysTemplate) {
+        iv.image = [img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    }
+    if (![iv.tintColor isEqual:color]) iv.tintColor = color;
+}
+
+static void ccApplyRoundGlyphs(UIView *button, UIColor *color) {
+    UIView *glyph = ccIvarView(button, ivarCCRoundGlyph);
+    UIView *selGlyph = ccIvarView(button, ivarCCRoundSelGlyph);
+    BOOL on = ccEnabled && ccColoredIcons;
+    if ([glyph isKindOfClass:UIImageView.class]) {
+        ccApplyGlyphImageView((UIImageView *)glyph, color, on, &ccOrigGlyphImageKey, &ccOrigGlyphTintKey);
+    }
+    if ([selGlyph isKindOfClass:UIImageView.class]) {
+        ccApplyGlyphImageView((UIImageView *)selGlyph, color, on, &ccOrigGlyphContainerImageKey, &ccOrigGlyphContainerTintKey);
+    }
+}
+
+static void ccApplyRoundButton(UIView *button) {
+    UIView *selView = ccIvarView(button, ivarCCRoundSel);
+    UIView *altView = ccIvarView(button, ivarCCRoundAlt);
+    UIView *normalView = ccIvarView(button, ivarCCRoundNormal);
+    if (!ccEnabled) {
+        ccRestoreBackground(selView, &ccOrigRoundSelKey);
+        ccRestoreBackground(altView, &ccOrigRoundAltKey);
+        ccRestoreBackground(normalView, &ccOrigRoundNormalKey);
+        ccApplyRoundGlyphs(button, nil);
+        return;
+    }
+    UIColor *color = ccCurrentColor();
+    ccSetBackground(selView, &ccOrigRoundSelKey, color);
+    ccSetBackground(altView, &ccOrigRoundAltKey, color);
+    ccSetBackground(normalView, &ccOrigRoundNormalKey, ccNormalRoundColor());
+    ccApplyRoundGlyphs(button, color);
+}
+
+static UIView *ccSliderFillHost(UIView *clip) {
+    for (UIView *sub in clip.subviews) {
+        if (sub.layer.cornerRadius > 0.0) return sub;
+    }
+    return clip.subviews.firstObject ?: clip;
+}
+
+static void ccApplySlider(UIView *slider) {
+    UIView *clip = ccIvarView(slider, ivarCCClip);
+    if (!clip) return;
+    UIView *host = ccSliderFillHost(clip);
+    UIView *fill = [clip viewWithTag:ccFillTag];
+    if (fill && fill.superview != host) {
+        [fill removeFromSuperview];
+        fill = nil;
+    }
+    if (!ccEnabled) {
+        fill.hidden = YES;
+        return;
+    }
+    if (!fill) {
+        fill = [[UIView alloc] initWithFrame:host.bounds];
+        fill.tag = ccFillTag;
+        fill.userInteractionEnabled = NO;
+        fill.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        fill.clipsToBounds = YES;
+        [host addSubview:fill];
+    }
+    fill.frame = host.bounds;
+    fill.hidden = NO;
+    fill.backgroundColor = [ccCurrentColor() colorWithAlphaComponent:0.45];
+    CGFloat radius = host != clip && host.layer.cornerRadius > 0.0 ? host.layer.cornerRadius : 0.0;
+    if (radius <= 0.0) {
+        CGFloat w = host.bounds.size.width;
+        radius = w > 0.0 ? w * 0.27 : 19.0;
+    }
+    fill.layer.cornerRadius = radius;
+    fill.layer.cornerRadius = MIN(radius, MIN(host.bounds.size.width, host.bounds.size.height) * 0.5);
+    fill.layer.cornerCurve = kCACornerCurveContinuous;
+    fill.layer.masksToBounds = YES;
+}
+
+static UIView *ccMaterialView(UIView *container) {
+    if (!container) return nil;
+    Ivar iv = class_getInstanceVariable([container class], "_moduleMaterialView");
+    if (iv) {
+        id value = object_getIvar(container, iv);
+        if ([value isKindOfClass:UIView.class] && ((UIView *)value).superview == container) return value;
+    }
+    for (UIView *sub in container.subviews) {
+        if ([NSStringFromClass([sub class]) containsString:@"MTMaterialView"]) return sub;
+    }
+    return container.subviews.firstObject;
+}
+
+static void ccApplyContainer(UIView *container) {
+    UIView *tint = [container viewWithTag:ccTintTag];
+    UIView *shimmer = [container viewWithTag:ccShimmerTag];
+    if (!ccEnabled) {
+        tint.hidden = YES;
+        shimmer.hidden = YES;
+        for (CALayer *layer in shimmer.layer.sublayers) {
+            if ([layer.name isEqualToString:@"ccShimmerLayer"]) {
+                layer.hidden = YES;
+                [layer removeAnimationForKey:@"ccShimmerSweep"];
+            }
+        }
+        return;
+    }
+    BOOL expanded = ccReadBoolIvar(container, "_expanded");
+    CGFloat compactRadius = ccReadFloatIvar(container, "_compactContinuousCornerRadius");
+    CGFloat expandedRadius = ccReadFloatIvar(container, "_expandedContinuousCornerRadius");
+    CGFloat radius = expanded && expandedRadius > 0.0 ? expandedRadius : compactRadius;
+    if (!(radius > 0.0) || radius > 80.0) radius = compactRadius > 0.0 ? compactRadius : 18.0;
+
+    if (!tint) {
+        tint = [[UIView alloc] initWithFrame:container.bounds];
+        tint.tag = ccTintTag;
+        tint.userInteractionEnabled = NO;
+        tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        tint.clipsToBounds = YES;
+        UIView *material = ccMaterialView(container);
+        if (material && material.superview == container) {
+            [container insertSubview:tint aboveSubview:material];
+        } else {
+            [container insertSubview:tint atIndex:0];
+        }
+    }
+    if (!shimmer) {
+        shimmer = [[UIView alloc] initWithFrame:container.bounds];
+        shimmer.tag = ccShimmerTag;
+        shimmer.userInteractionEnabled = NO;
+        shimmer.backgroundColor = UIColor.clearColor;
+        shimmer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        shimmer.clipsToBounds = YES;
+        if (tint.superview == container) {
+            [container insertSubview:shimmer aboveSubview:tint];
+        } else {
+            [container addSubview:shimmer];
+        }
+    }
+    for (UIView *overlay in @[tint, shimmer]) {
+        overlay.frame = container.bounds;
+        overlay.layer.cornerRadius = radius;
+        overlay.layer.cornerCurve = kCACornerCurveContinuous;
+    }
+    tint.backgroundColor = [ccCurrentColor() colorWithAlphaComponent:ccTintOpacityValue];
+    tint.hidden = ccTintOpacityValue <= 0.0;
+
+    CAGradientLayer *gradient = nil;
+    for (CALayer *layer in shimmer.layer.sublayers) {
+        if ([layer.name isEqualToString:@"ccShimmerLayer"]) { gradient = (CAGradientLayer *)layer; break; }
+    }
+    if (!gradient) {
+        gradient = [CAGradientLayer layer];
+        gradient.name = @"ccShimmerLayer";
+        gradient.startPoint = CGPointMake(0.0, 0.0);
+        gradient.endPoint = CGPointMake(1.0, 1.0);
+        [shimmer.layer addSublayer:gradient];
+    }
+    gradient.frame = shimmer.bounds;
+    gradient.hidden = !ccShimmerEnabled;
+    if (ccShimmerEnabled) {
+        UIColor *color = ccCurrentColor();
+        gradient.colors = @[
+            (id)[color colorWithAlphaComponent:0.0].CGColor,
+            (id)[color colorWithAlphaComponent:ccShimmerStrengthValue].CGColor,
+            (id)[color colorWithAlphaComponent:0.0].CGColor
+        ];
+        CGFloat speed = MAX(0.5, ccShimmerSpeedValue);
+        CABasicAnimation *existing = (CABasicAnimation *)[gradient animationForKey:@"ccShimmerSweep"];
+        if (!existing || fabs(existing.duration - speed) > 0.01) {
+            [gradient removeAnimationForKey:@"ccShimmerSweep"];
+            CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"locations"];
+            anim.fromValue = @[@(-1.0), @(-0.5), @(0.0)];
+            anim.toValue = @[@(1.0), @(1.5), @(2.0)];
+            anim.duration = speed;
+            anim.repeatCount = HUGE_VALF;
+            anim.removedOnCompletion = NO;
+            anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+            [gradient addAnimation:anim forKey:@"ccShimmerSweep"];
+        }
+    } else {
+        [gradient removeAnimationForKey:@"ccShimmerSweep"];
+    }
+}
+
+static void ccApplyAllStyles(void) {
+    if (!ccButtons) return;
+    for (UIView *button in ccButtons.allObjects) ccApplyButton(button);
+    for (UIView *button in ccRoundButtons.allObjects) ccApplyRoundButton(button);
+    for (UIView *slider in ccSliders.allObjects) ccApplySlider(slider);
+    for (UIView *container in ccContainers.allObjects) ccApplyContainer(container);
+}
+
+static void ccUpdateColorsOnly(void) {
+    UIColor *color = ccCurrentColor();
+    for (UIView *button in ccButtons.allObjects) ccApplyButton(button);
+    for (UIView *button in ccRoundButtons.allObjects) {
+        UIView *selView = ccIvarView(button, ivarCCRoundSel);
+        if (selView) selView.backgroundColor = color;
+        UIView *altView = ccIvarView(button, ivarCCRoundAlt);
+        if (altView) altView.backgroundColor = color;
+        if (ccColoredIcons) ccApplyRoundGlyphs(button, color);
+    }
+    for (UIView *slider in ccSliders.allObjects) {
+        UIView *clip = ccIvarView(slider, ivarCCClip);
+        UIView *fill = [clip viewWithTag:ccFillTag];
+        if (fill) fill.backgroundColor = [color colorWithAlphaComponent:0.45];
+    }
+    for (UIView *container in ccContainers.allObjects) {
+        UIView *tint = [container viewWithTag:ccTintTag];
+        if (tint) tint.backgroundColor = [color colorWithAlphaComponent:ccTintOpacityValue];
+        UIView *shimmer = [container viewWithTag:ccShimmerTag];
+        for (CALayer *layer in shimmer.layer.sublayers) {
+            if ([layer.name isEqualToString:@"ccShimmerLayer"]) {
+                CAGradientLayer *gradient = (CAGradientLayer *)layer;
+                gradient.colors = @[
+                    (id)[color colorWithAlphaComponent:0.0].CGColor,
+                    (id)[color colorWithAlphaComponent:ccShimmerStrengthValue].CGColor,
+                    (id)[color colorWithAlphaComponent:0.0].CGColor
+                ];
+                break;
+            }
+        }
+    }
+}
+
+static BOOL ccAnyContainerVisible(void) {
+    if (!ccContainers) return NO;
+    for (UIView *container in ccContainers.allObjects) {
+        UIWindow *window = container.window;
+        if (window && !window.hidden && window.alpha > 0.01 && window.windowLevel > 1000) return YES;
+    }
+    return NO;
+}
+
+static void ccAdvanceColor(void) {
+    if (!ccAnyContainerVisible()) return;
+    double interval = ccClampedDouble(ccPrefs[@"RGBSpeed"], 0.12, 0.04, 0.30);
+    CFTimeInterval now = CACurrentMediaTime();
+    if (ccLastTick <= 0.0) {
+        ccPhase = fmod(now, 4.5) / 4.5;
+    } else {
+        double dt = fmin(0.25, fmax(0.0, now - ccLastTick));
+        ccPhase = fmod(ccPhase + dt / (4.5 * (interval / 0.12)), 1.0);
+    }
+    ccLastTick = now;
+    ccUpdateColorsOnly();
+}
+
+@interface I20CCDisplayDriver : NSObject
+- (void)tick:(CADisplayLink *)link;
+@end
+@implementation I20CCDisplayDriver
+- (void)tick:(__unused CADisplayLink *)link {
+    ccAdvanceColor();
+}
+@end
+static I20CCDisplayDriver *ccDriver;
+
+static void ccUpdateTimer(void) {
+    BOOL needed = ccEnabled && ccRGBEnabled;
+    if (!needed) {
+        if (ccLink) {
+            [ccLink invalidate];
+            ccLink = nil;
+        }
+        ccLastTick = 0.0;
+        return;
+    }
+    if (ccLink) return;
+    ccPhase = fmod(CACurrentMediaTime(), 4.5) / 4.5;
+    ccLastTick = CACurrentMediaTime();
+    ccDriver = ccDriver ?: [[I20CCDisplayDriver alloc] init];
+    ccLink = [CADisplayLink displayLinkWithTarget:ccDriver selector:@selector(tick:)];
+    ccLink.preferredFramesPerSecond = 60;
+    [ccLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+static void hookedCCButtonLayout(UIView *self, SEL sel) {
+    if (originalCCButtonLayout) originalCCButtonLayout(self, sel);
+    if (ccButtons) {
+        [ccButtons addObject:self];
+        ccApplyButton(self);
+    }
+}
+
+static void hookedCCRoundLayout(UIView *self, SEL sel) {
+    if (originalCCRoundLayout) originalCCRoundLayout(self, sel);
+    if (ccRoundButtons) {
+        [ccRoundButtons addObject:self];
+        ccApplyRoundButton(self);
+    }
+}
+
+static void hookedCCSliderLayout(UIView *self, SEL sel) {
+    if (originalCCSliderLayout) originalCCSliderLayout(self, sel);
+    if (ccSliders) {
+        [ccSliders addObject:self];
+        ccApplySlider(self);
+    }
+}
+
+static void hookedCCMRUSliderLayout(UIView *self, SEL sel) {
+    if (originalCCMRUSliderLayout) originalCCMRUSliderLayout(self, sel);
+    if (ccSliders) {
+        [ccSliders addObject:self];
+        ccApplySlider(self);
+    }
+}
+
+static void hookedCCContentLayout(UIView *self, SEL sel) {
+    if (originalCCContentLayout) originalCCContentLayout(self, sel);
+    if (ccContainers) {
+        [ccContainers addObject:self];
+        ccApplyContainer(self);
+    }
+}
+
 static IMP replace(Class cls, SEL selector, IMP replacement) {
     if (!cls) return NULL;
     Method method = class_getInstanceMethod(cls, selector);
@@ -1366,6 +1857,11 @@ void I20InstallExtras(void) {
     badgeViews = [NSHashTable weakObjectsHashTable];
     savedBadgeHidden = [NSMapTable weakToStrongObjectsMapTable];
     wakeTarget = [[I20WakeTarget alloc] init];
+    ccStaticColor = [UIColor systemBlueColor];
+    ccContainers = [NSHashTable weakObjectsHashTable];
+    ccButtons = [NSHashTable weakObjectsHashTable];
+    ccRoundButtons = [NSHashTable weakObjectsHashTable];
+    ccSliders = [NSHashTable weakObjectsHashTable];
 
     shortcutItemClass = NSClassFromString(@"SBSApplicationShortcutItem");
     selBackgroundMaterial = NSSelectorFromString(@"backgroundMaterialView");
@@ -1462,6 +1958,21 @@ void I20InstallExtras(void) {
     originalPresentSpotlight = (void *)replace(NSClassFromString(@"SBHIconManager"),
         NSSelectorFromString(@"presentSpotlightFromSource:animated:completionHandler:"), (IMP)hookedPresentSpotlight);
     originalCTALayout = (void *)replace(NSClassFromString(@"SBUICallToActionLabel"), @selector(layoutSubviews), (IMP)hookedCTALayout);
+
+    Class ccButtonClass = NSClassFromString(@"CCUIButtonModuleView");
+    originalCCButtonLayout = (void *)replace(ccButtonClass, @selector(layoutSubviews), (IMP)hookedCCButtonLayout);
+    Class ccRoundClass = NSClassFromString(@"CCUIRoundButton");
+    ivarCCRoundSel = ccRoundClass ? class_getInstanceVariable(ccRoundClass, "_selectedStateBackgroundView") : NULL;
+    ivarCCRoundAlt = ccRoundClass ? class_getInstanceVariable(ccRoundClass, "_alternateSelectedStateBackgroundView") : NULL;
+    ivarCCRoundNormal = ccRoundClass ? class_getInstanceVariable(ccRoundClass, "_normalStateBackgroundView") : NULL;
+    ivarCCRoundGlyph = ccRoundClass ? class_getInstanceVariable(ccRoundClass, "_glyphImageView") : NULL;
+    ivarCCRoundSelGlyph = ccRoundClass ? class_getInstanceVariable(ccRoundClass, "_selectedGlyphView") : NULL;
+    originalCCRoundLayout = (void *)replace(ccRoundClass, @selector(layoutSubviews), (IMP)hookedCCRoundLayout);
+    Class ccSliderClass = NSClassFromString(@"CCUIContinuousSliderView");
+    ivarCCClip = ccSliderClass ? class_getInstanceVariable(ccSliderClass, "_valueIndicatorClippingView") : NULL;
+    originalCCSliderLayout = (void *)replace(ccSliderClass, @selector(layoutSubviews), (IMP)hookedCCSliderLayout);
+    originalCCMRUSliderLayout = (void *)replace(NSClassFromString(@"MRUContinuousSliderView"), @selector(layoutSubviews), (IMP)hookedCCMRUSliderLayout);
+    originalCCContentLayout = (void *)replace(NSClassFromString(@"CCUIContentModuleContentContainerView"), @selector(layoutSubviews), (IMP)hookedCCContentLayout);
 
     void *services = dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_LAZY);
     if (services) {
@@ -1672,4 +2183,22 @@ void I20UpdateExtras(NSDictionary *preferences) {
     }
 
     appActions = originalActivate && [preferences[@"AppActionsEnabled"] boolValue];
+
+    ccPrefs = preferences;
+    ccEnabled = [preferences[@"CCEnabled"] boolValue];
+    ccRGBEnabled = ccEnabled && [preferences[@"CCRGB"] boolValue];
+    ccShimmerEnabled = ccEnabled && [preferences[@"CCShimmer"] boolValue];
+    id coloredIconsPref = preferences[@"CCColoredIcons"];
+    ccColoredIcons = coloredIconsPref ? [coloredIconsPref boolValue] : YES;
+    ccStaticColor = ccHexColor(preferences[@"CCColor"]) ?: [UIColor systemBlueColor];
+    ccShimmerSpeedValue = ccClampedDouble(preferences[@"CCShimmerSpeed"], 2.0, 0.5, 5.0);
+    ccShimmerStrengthValue = ccClampedDouble(preferences[@"CCShimmerStrength"], 0.35, 0.05, 0.8);
+    ccTintOpacityValue = ccClampedDouble(preferences[@"CCTintOpacity"], 0.18, 0.0, 0.5);
+    if (ccRGBEnabled) {
+        ccUpdateTimer();
+        ccApplyAllStyles();
+    } else {
+        ccUpdateTimer();
+        ccApplyAllStyles();
+    }
 }

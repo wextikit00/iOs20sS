@@ -237,7 +237,7 @@ final class SettingsStore {
 
     func bool(_ key: String) -> Bool {
         if let num = value(for: key) as? NSNumber { return num.boolValue }
-        if key == "DuoHideNative" || key == "DuoChargingPulse" { return true }
+        if key == "DuoHideNative" || key == "DuoChargingPulse" || key == "CCColoredIcons" { return true }
         return false
     }
     func string(_ key: String) -> String { value(for: key) as? String ?? "" }
@@ -371,7 +371,7 @@ private func hexFromColor(_ color: UIColor) -> String? {
 final class SettingsController: UITableViewController,
     UIDocumentPickerDelegate, UIColorPickerViewControllerDelegate {
     private enum Page {
-        case tweak, ui, settings, duo, indicators, indicator(Indicator)
+        case tweak, ui, settings, duo, indicators, controlCenter, indicator(Indicator)
     }
 
     private enum Row {
@@ -384,6 +384,7 @@ final class SettingsController: UITableViewController,
         case updateStatus, updateCheck, updateOpenSileo, updateOpenRelease
         case linkSource, linkIssue, linkLicense
         case respring, language, theme, alarmLevel
+        case controlCenterSettings, resetControlCenter, ccTintOpacity, ccShimmerSpeed, ccShimmerStrength
         case resetIndicator, resetGlobal, resetApps, reset
         case info(String, String)
     }
@@ -469,12 +470,23 @@ final class SettingsController: UITableViewController,
         return controller
     }
 
+    static func controlCenter(store: SettingsStore) -> SettingsController {
+        SettingsController(store: store, page: .controlCenter)
+    }
+
     private var isDuoPage: Bool {
         if case .duo = page { return true }
         return false
     }
 
-    private var keyPrefix: String { isDuoPage ? "Duo" : (indicator?.key ?? "") }
+    private var keyPrefix: String {
+        switch page {
+        case .duo: return "Duo"
+        case .controlCenter: return "CC"
+        case .indicator(let indicator): return indicator.key
+        default: return ""
+        }
+    }
 
     private init(store: SettingsStore, page: Page) {
         self.store = store
@@ -486,6 +498,7 @@ final class SettingsController: UITableViewController,
         case .settings: title = L10n.tr("tab.settings")
         case .duo: title = L10n.tr("style.sec.duo")
         case .indicators: title = L10n.tr("style.indicators")
+        case .controlCenter: title = L10n.tr("cc.title")
         case .indicator(let indicator): title = indicator.title
         }
     }
@@ -611,6 +624,9 @@ final class SettingsController: UITableViewController,
             return [
                 Section(title: L10n.tr("tweaks.sec.general"),
                         rows: [.toggle(L10n.tr("tweaks.enable"), "Enabled")]),
+                Section(title: L10n.tr("cc.title"),
+                        footer: L10n.tr("cc.entry.footer"),
+                        rows: [.controlCenterSettings]),
                 Section(title: L10n.tr("tweaks.sec.presets"),
                         footer: L10n.tr("tweaks.presets.footer"),
                         rows: [.presetClean, .presetMinimal]),
@@ -739,6 +755,31 @@ final class SettingsController: UITableViewController,
                             .linkIssue,
                             .linkLicense
                         ])
+            ]
+        case .controlCenter:
+            return [
+                Section(title: L10n.tr("cc.sec.general"),
+                        footer: L10n.tr("cc.general.footer"),
+                        rows: [.toggle(L10n.tr("cc.enable"), "CCEnabled")]),
+                Section(title: L10n.tr("cc.sec.color"),
+                        footer: L10n.tr("cc.color.footer"),
+                        rows: [
+                            .color,
+                            .colorSwatches,
+                            .toggle(L10n.tr("style.rgb_mode"), "CCRGB"),
+                            .toggle(L10n.tr("cc.colored_icons"), "CCColoredIcons")
+                        ]),
+                Section(title: L10n.tr("cc.sec.tint"),
+                        footer: L10n.tr("cc.tint.footer"),
+                        rows: [.ccTintOpacity]),
+                Section(title: L10n.tr("cc.sec.shimmer"),
+                        footer: L10n.tr("cc.shimmer.footer"),
+                        rows: [
+                            .toggle(L10n.tr("cc.shimmer"), "CCShimmer"),
+                            .ccShimmerSpeed,
+                            .ccShimmerStrength
+                        ]),
+                Section(rows: [.resetControlCenter])
             ]
         case .indicators:
             let footer = L10n.tr(store.isPerApp ? "style.indicators.footer_app" : "style.indicators.footer_global")
@@ -1124,6 +1165,29 @@ final class SettingsController: UITableViewController,
             cell.imageView?.image = UIImage(systemName: "speaker.wave.3")
             cell.detailTextLabel?.text = "\(clampedAlarmPercent())%"
             cell.accessoryType = .disclosureIndicator
+        case .controlCenterSettings:
+            cell.textLabel?.text = L10n.tr("cc.styling")
+            cell.imageView?.image = UIImage(systemName: "switch.2")
+            cell.detailTextLabel?.text = L10n.tr(store.bool("CCEnabled") ? "common.on" : "common.off")
+            cell.accessoryType = .disclosureIndicator
+        case .resetControlCenter:
+            cell.textLabel?.text = L10n.tr("cc.reset")
+            cell.textLabel?.textColor = .systemRed
+            cell.accessoryType = .none
+        case .ccTintOpacity:
+            let value = min(0.5, max(0.0, store.number("CCTintOpacity", default: 0.18)))
+            return ccSliderCell(title: L10n.tr("cc.tint_opacity"), key: "CCTintOpacity",
+                                range: 0.0...0.5, initial: value) { String(format: "%d%%", Int(($0 * 100).rounded())) }
+        case .ccShimmerSpeed:
+            let value = min(5.0, max(0.5, store.number("CCShimmerSpeed", default: 2.0)))
+            return ccSliderCell(title: L10n.tr("cc.shimmer_speed"), key: "CCShimmerSpeed",
+                                range: 0.5...5.0, initial: value) {
+                String(format: "%.1f %@", locale: L10n.locale, $0, L10n.tr("unit.sec"))
+            }
+        case .ccShimmerStrength:
+            let value = min(0.8, max(0.05, store.number("CCShimmerStrength", default: 0.35)))
+            return ccSliderCell(title: L10n.tr("cc.shimmer_strength"), key: "CCShimmerStrength",
+                                range: 0.05...0.8, initial: value) { String(format: "%d%%", Int(($0 * 100).rounded())) }
         case .respring:
             cell.textLabel?.text = L10n.tr("common.respring")
             cell.textLabel?.textColor = view.tintColor
@@ -1157,8 +1221,12 @@ final class SettingsController: UITableViewController,
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         switch sections[path.section].rows[path.row] {
-        case .toggle, .info, .colorSwatches:
+        case .toggle, .info, .colorSwatches, .ccTintOpacity, .ccShimmerSpeed, .ccShimmerStrength:
             return
+        case .controlCenterSettings:
+            navigationController?.pushViewController(SettingsController.controlCenter(store: store), animated: true)
+        case .resetControlCenter:
+            confirmResetControlCenter()
         case .presetClean:
             confirmApplyPreset(minimal: false)
         case .presetMinimal:
@@ -1960,6 +2028,68 @@ final class SettingsController: UITableViewController,
     private func showMessage(_ message: String) {
         let alert = UIAlertController(title: L10n.tr("app.name"), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("common.ok"), style: .cancel))
+        present(alert, animated: true)
+    }
+
+    private func ccSliderCell(title: String, key: String, range: ClosedRange<Double>, initial: Double,
+                              format: @escaping (Double) -> String) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.selectionStyle = .none
+        cell.accessoryType = .none
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = .preferredFont(forTextStyle: .body)
+        let valueLabel = UILabel()
+        valueLabel.text = format(initial)
+        valueLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
+        valueLabel.textColor = .secondaryLabel
+        valueLabel.textAlignment = .right
+        let topRow = UIStackView(arrangedSubviews: [titleLabel, valueLabel])
+        topRow.axis = .horizontal
+        topRow.spacing = 8
+        let slider = UISlider()
+        slider.minimumValue = Float(range.lowerBound)
+        slider.maximumValue = Float(range.upperBound)
+        slider.value = Float(initial)
+        slider.tintColor = view.tintColor
+        slider.addAction(UIAction { [weak valueLabel, weak slider] _ in
+            guard let slider, let valueLabel else { return }
+            valueLabel.text = format(Double(slider.value))
+        }, for: .valueChanged)
+        let commit = UIAction { [weak self, weak slider] _ in
+            guard let self, let slider else { return }
+            self.save(Double(slider.value), for: key, reloadTable: false)
+        }
+        slider.addAction(commit, for: .touchUpInside)
+        slider.addAction(commit, for: .touchUpOutside)
+        slider.addAction(commit, for: .touchCancel)
+        let stack = UIStackView(arrangedSubviews: [topRow, slider])
+        stack.axis = .vertical
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 9),
+            stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -9)
+        ])
+        return cell
+    }
+
+    private func confirmResetControlCenter() {
+        let alert = UIAlertController(title: L10n.tr("cc.reset.title"),
+                                      message: L10n.tr("cc.reset.msg"),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: L10n.tr("common.reset"), style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            do {
+                try self.store.removeKeys(["CCEnabled", "CCColor", "CCRGB", "CCShimmer", "CCColoredIcons",
+                                           "CCShimmerSpeed", "CCShimmerStrength", "CCTintOpacity"])
+                self.tableView.reloadData()
+            } catch { self.showError(L10n.tr("cc.reset.failed")) }
+        })
         present(alert, animated: true)
     }
 

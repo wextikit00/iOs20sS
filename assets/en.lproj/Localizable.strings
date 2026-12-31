@@ -396,3 +396,26 @@
 "info.renamed_icons" = "Renamed Icons";
 "info.active_font" = "Active Font";
 "info.modules" = "Modules";
+
+/* Control Center */
+"cc.title" = "Control Center";
+"cc.styling" = "Control Center Styling";
+"cc.entry.footer" = "Colors, RGB, shimmer, and tint for Control Center buttons, modules, and sliders.";
+"cc.sec.general" = "General";
+"cc.general.footer" = "Open Control Center to see the result. No respring is needed.";
+"cc.enable" = "Enable Styling";
+"cc.sec.color" = "Color & RGB";
+"cc.color.footer" = "Accent color for icons, sliders, and module tint. RGB mode follows the global RGB Speed and RGB Palette. Icons stay white for contrast unless Colored Icons is enabled.";
+"cc.colored_icons" = "Colored Icons";
+"cc.sec.tint" = "Module Tint";
+"cc.tint_opacity" = "Tint Opacity";
+"cc.tint.footer" = "Colored overlay over each module background. 0% keeps the original material.";
+"cc.sec.shimmer" = "Shimmer";
+"cc.shimmer" = "Enable Shimmer";
+"cc.shimmer_speed" = "Shimmer Speed";
+"cc.shimmer_strength" = "Shimmer Strength";
+"cc.shimmer.footer" = "A diagonal highlight sweeps across every module. Speed is the duration of one pass in seconds.";
+"cc.reset" = "Reset Control Center Styling";
+"cc.reset.title" = "Reset Control Center Styling?";
+"cc.reset.msg" = "Colors, RGB, shimmer, and tint settings will be reset to defaults.";
+"cc.reset.failed" = "Failed to reset Control Center settings.";

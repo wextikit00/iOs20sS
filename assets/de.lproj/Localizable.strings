@@ -396,3 +396,26 @@
 "info.renamed_icons" = "Umbenannte Symbole";
 "info.active_font" = "Aktive Schrift";
 "info.modules" = "Module";
+
+/* Control Center */
+"cc.title" = "Kontrollzentrum";
+"cc.styling" = "Kontrollzentrum-Design";
+"cc.entry.footer" = "Farben, RGB, Schimmer und Tönung für Buttons, Module und Regler im Kontrollzentrum.";
+"cc.sec.general" = "Allgemein";
+"cc.general.footer" = "Öffne das Kontrollzentrum, um das Ergebnis zu sehen. Ein Respring ist nicht nötig.";
+"cc.enable" = "Gestaltung aktivieren";
+"cc.sec.color" = "Farbe & RGB";
+"cc.color.footer" = "Akzentfarbe für Symbole, Regler und Modultönung. Der RGB-Modus nutzt die globalen Einstellungen für RGB-Geschwindigkeit und RGB-Palette. Symbole bleiben für besseren Kontrast weiß, solange „Farbige Symbole“ nicht aktiviert ist.";
+"cc.colored_icons" = "Farbige Symbole";
+"cc.sec.tint" = "Modultönung";
+"cc.tint_opacity" = "Tönungsdeckkraft";
+"cc.tint.footer" = "Farbige Überlagerung über jedem Modulhintergrund. 0 % behält das ursprüngliche Material.";
+"cc.sec.shimmer" = "Schimmer";
+"cc.shimmer" = "Schimmer aktivieren";
+"cc.shimmer_speed" = "Schimmer-Geschwindigkeit";
+"cc.shimmer_strength" = "Schimmer-Stärke";
+"cc.shimmer.footer" = "Ein diagonaler Glanz läuft über jedes Modul. Die Geschwindigkeit ist die Dauer eines Durchlaufs in Sekunden.";
+"cc.reset" = "Kontrollzentrum-Design zurücksetzen";
+"cc.reset.title" = "Kontrollzentrum-Design zurücksetzen?";
+"cc.reset.msg" = "Farbe, RGB, Schimmer und Tönung werden auf die Standardwerte zurückgesetzt.";
+"cc.reset.failed" = "Kontrollzentrum-Einstellungen konnten nicht zurückgesetzt werden.";

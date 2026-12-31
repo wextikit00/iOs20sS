@@ -4,7 +4,7 @@
 
 # iOs20sS
 
-A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Home Screen, Lock Screen, notifications, system fonts, and alarm volume from one Home Screen app.
+A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Control Center, Home Screen, Lock Screen, notifications, system fonts, and alarm volume from one Home Screen app.
 
 <p align="center">
   <img src="assets/screenshots/tweaks.png" width="185" alt="Tweaks tab">
@@ -12,6 +12,14 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/settings.png" width="185" alt="Settings tab">
   <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
+
+## What's new in 0.10.0
+
+- **Control Center styling** in Tweaks → Control Center Styling: accent color, swatches, and RGB cycling, a separate **Colored Icons** switch, module tint opacity (0–50%), and a diagonal shimmer with adjustable speed and strength. Changes apply live without respring.
+- **Smooth RGB:** Control Center colors animate on a 60 fps display link and only while Control Center is actually visible. Connectivity glyph accents, buttons, connectivity modules, sliders, and card tints follow the selected RGB Palette and RGB Speed.
+- **Connectivity contrast fix:** disabled buttons (Airplane Mode, Cellular, AirDrop, Personal Hotspot) now use a light/dark adaptive translucent circle so they no longer blend into the tinted module background. Active buttons use the accent color.
+- **Slider corners fixed:** brightness and volume fills now sit inside the original rounded material and follow its continuous corner radius at any level, including expanded sliders.
+- **Dialogs and cards:** tint and shimmer overlays are placed behind module content, so labels and icons stay readable. Disabling styling restores all original Control Center colors.
 
 ## What's new in 0.9.0
 
@@ -46,7 +54,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.9.0_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.10.0_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
@@ -66,6 +74,7 @@ If you are updating from an older StatusNet build, install over it normally. The
 
 - Quick **Respring** button and a status card that shows whether the tweak is active.
 - **Presets:** Clean (labels, page dots, badges, dock, folders) and Minimal (Clean plus Home Bar, breadcrumbs, Spotlight, Today View, App Library).
+- **Control Center:** Control Center Styling (enable, color/RGB, Colored Icons, tint opacity, shimmer, reset).
 - **Home Screen:** Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Hide Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library.
 - **Lock Screen:** Hide Unlock Prompt, Double Tap to Wake.
 - **Battery:** RGB Battery, Hide Battery Percentage.
@@ -74,7 +83,7 @@ If you are updating from an older StatusNet build, install over it normally. The
 - **Banner Icon:** Hide Icon, Circular Icon, Corner Radius (0–24 pt).
 - **Quick Actions:** Storage Menu. Long-press an app icon on the Home Screen and choose **iOs20sS · Storage** to see its badge and Data/Cache sizes, clear Cache or Data, Cold Start the app, or offload it.
 
-Respring after toggling Disable Today View or Disable App Library.
+Respring after toggling Disable Today View or Disable App Library. Control Center styling changes apply instantly.
 
 ## Style tab
 

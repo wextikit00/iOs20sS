@@ -396,3 +396,26 @@
 "info.renamed_icons" = "Icônes renommées";
 "info.active_font" = "Police active";
 "info.modules" = "Modules";
+
+/* Control Center */
+"cc.title" = "Centre de contrôle";
+"cc.styling" = "Apparence du centre de contrôle";
+"cc.entry.footer" = "Couleurs, RGB, reflet et teinte pour les boutons, modules et curseurs du centre de contrôle.";
+"cc.sec.general" = "Général";
+"cc.general.footer" = "Ouvre le centre de contrôle pour voir le résultat. Aucun respring n’est nécessaire.";
+"cc.enable" = "Activer l’apparence";
+"cc.sec.color" = "Couleur et RGB";
+"cc.color.footer" = "Couleur d’accent pour les icônes, les curseurs et la teinte des modules. Le mode RGB suit les réglages globaux Vitesse RGB et Palette RGB. Les icônes restent blanches pour le contraste tant que Icônes colorées n’est pas activé.";
+"cc.colored_icons" = "Icônes colorées";
+"cc.sec.tint" = "Teinte des modules";
+"cc.tint_opacity" = "Opacité de la teinte";
+"cc.tint.footer" = "Calque coloré sur le fond de chaque module. 0 % conserve le matériau d’origine.";
+"cc.sec.shimmer" = "Reflet";
+"cc.shimmer" = "Activer le reflet";
+"cc.shimmer_speed" = "Vitesse du reflet";
+"cc.shimmer_strength" = "Intensité du reflet";
+"cc.shimmer.footer" = "Un éclat diagonal traverse chaque module. La vitesse correspond à la durée d’un passage en secondes.";
+"cc.reset" = "Réinitialiser l’apparence du centre de contrôle";
+"cc.reset.title" = "Réinitialiser l’apparence du centre de contrôle ?";
+"cc.reset.msg" = "Les réglages de couleur, RGB, reflet et teinte seront remis par défaut.";
+"cc.reset.failed" = "Impossible de réinitialiser les réglages du centre de contrôle.";

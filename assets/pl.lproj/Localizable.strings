@@ -396,3 +396,26 @@
 "info.renamed_icons" = "Zmienione ikony";
 "info.active_font" = "Aktywna czcionka";
 "info.modules" = "Moduły";
+
+/* Control Center */
+"cc.title" = "Centrum sterowania";
+"cc.styling" = "Wygląd centrum sterowania";
+"cc.entry.footer" = "Kolory, RGB, połysk i barwienie przycisków, modułów i suwaków centrum sterowania.";
+"cc.sec.general" = "Ogólne";
+"cc.general.footer" = "Otwórz centrum sterowania, aby zobaczyć efekt. Nie trzeba wykonywać respringu.";
+"cc.enable" = "Włącz stylizację";
+"cc.sec.color" = "Kolor i RGB";
+"cc.color.footer" = "Kolor akcentu ikon, suwaków i barwienia modułów. Tryb RGB korzysta z globalnych ustawień „Szybkość RGB” i „Paleta RGB”. Ikony pozostają białe dla kontrastu, dopóki nie włączysz opcji „Kolorowe ikony”.";
+"cc.colored_icons" = "Kolorowe ikony";
+"cc.sec.tint" = "Barwienie modułów";
+"cc.tint_opacity" = "Krycie barwienia";
+"cc.tint.footer" = "Kolorowa nakładka na tło każdego modułu. 0% zostawia oryginalny materiał.";
+"cc.sec.shimmer" = "Połysk";
+"cc.shimmer" = "Włącz połysk";
+"cc.shimmer_speed" = "Szybkość połysku";
+"cc.shimmer_strength" = "Intensywność połysku";
+"cc.shimmer.footer" = "Ukośny błysk przebiega po każdym module. Szybkość to czas jednego przebiegu w sekundach.";
+"cc.reset" = "Resetuj wygląd centrum sterowania";
+"cc.reset.title" = "Zresetować wygląd centrum sterowania?";
+"cc.reset.msg" = "Ustawienia koloru, RGB, połysku i barwienia wrócą do wartości domyślnych.";
+"cc.reset.failed" = "Nie udało się zresetować ustawień centrum sterowania.";
