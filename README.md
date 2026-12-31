@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/AppLogo.png" width="140" alt="iOs20sS logo">
+  <img src="assets/AppLogo.png?v=2" width="140" alt="iOs20sS logo">
 </p>
 
 # iOs20sS
@@ -7,10 +7,10 @@
 A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Control Center, Home Screen, Lock Screen, notifications, system fonts, alarm volume, and blocks ads system-wide from one Home Screen app.
 
 <p align="center">
-  <img src="assets/screenshots/tweaks.png" width="185" alt="Tweaks tab">
-  <img src="assets/screenshots/style.png" width="185" alt="Style tab">
-  <img src="assets/screenshots/settings.png" width="185" alt="Settings tab">
-  <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
+  <img src="assets/screenshots/tweaks.png?v=2" width="185" alt="Tweaks tab">
+  <img src="assets/screenshots/style.png?v=2" width="185" alt="Style tab">
+  <img src="assets/screenshots/settings.png?v=2" width="185" alt="Settings tab">
+  <img src="assets/screenshots/theme.png?v=2" width="185" alt="Theme picker">
 </p>
 
 ## Overview
