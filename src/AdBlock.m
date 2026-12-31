@@ -1,5 +1,5 @@
 // iOs20sSAdBlock - lightweight system-wide hosts-based ad blocking for jailbroken iOS.
-// Interposes getaddrinfo/gethostbyname via DYLD_INTERPOSE. The blocklist lives in
+// Hooks getaddrinfo/gethostbyname/getaddrinfo_async_start and NSURLSession tasks with ElleKit. The blocklist lives in
 // /var/jb/Library/iOs20sSAdBlock/hosts.txt (sorted, one domain per line) and is
 // enabled by /var/jb/Library/iOs20sSAdBlock/enabled containing "1".
 
@@ -15,6 +15,7 @@
 #import <string.h>
 #import <sys/mman.h>
 #import <sys/stat.h>
+#import <time.h>
 #import <unistd.h>
 
 #define ADB_ENABLED_PATH "/var/jb/Library/iOs20sSAdBlock/enabled"
@@ -28,14 +29,29 @@ typedef int32_t (*getaddrinfo_async_start_fn)(mach_port_t *p, const char *nodena
 static char *g_hosts_map;
 static size_t g_hosts_size;
 static pthread_mutex_t g_hosts_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_enabled_cached;
+static uint64_t g_enabled_checked_ms;
+
+static uint64_t adb_monotonic_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)ts.tv_nsec / 1000000ULL;
+}
 
 static int adb_is_enabled(void) {
+    uint64_t now = adb_monotonic_ms();
+    if (g_enabled_checked_ms != 0 && now - g_enabled_checked_ms < 250) return g_enabled_cached;
     int fd = open(ADB_ENABLED_PATH, O_RDONLY);
-    if (fd < 0) return 0;
-    char c = 0;
-    ssize_t n = read(fd, &c, 1);
-    close(fd);
-    return n == 1 && c == '1';
+    int enabled = 0;
+    if (fd >= 0) {
+        char c = 0;
+        ssize_t n = read(fd, &c, 1);
+        close(fd);
+        enabled = (n == 1 && c == '1');
+    }
+    g_enabled_cached = enabled;
+    g_enabled_checked_ms = now;
+    return enabled;
 }
 
 static void adb_load_hosts(void) {
@@ -139,45 +155,90 @@ static int32_t adb_getaddrinfo_async_start(mach_port_t *p, const char *nodename,
 }
 
 // NSURLSession / CFNetwork requests resolve through Network.framework instead of
-// libsystem getaddrinfo. Cancel blocked NSURLSession tasks just before resume.
-static void adb_hook_task_resume(void) {
+// libsystem getaddrinfo. Hook the private task resume methods lazily on the first
+// real NSURLSession creation so processes that never use networking pay nothing.
+static void adb_hook_task_resume(NSURLSession *session) {
     static int hooked = 0;
+    if (session == nil) return;
     if (__atomic_exchange_n(&hooked, 1, __ATOMIC_ACQ_REL)) return;
     @autoreleasepool {
         @try {
-        NSURLSession *session = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration];
-        NSURLSessionTask *probe = [session dataTaskWithURL:[NSURL URLWithString:@"https://probe.invalid/"]];
-        if (probe == nil) return;
-        SEL resume = @selector(resume);
-        for (Class cls = object_getClass(probe); cls != Nil && cls != NSObject.class; cls = class_getSuperclass(cls)) {
-            unsigned int count = 0;
-            Method *methods = class_copyMethodList(cls, &count);
-            BOOL declares = NO;
-            for (unsigned int i = 0; i < count; i++) {
-                if (sel_isEqual(method_getName(methods[i]), resume)) { declares = YES; break; }
+            NSURLSessionTask *probe = [session dataTaskWithURL:[NSURL URLWithString:@"https://probe.invalid/"]];
+            if (probe == nil) return;
+            SEL resume = @selector(resume);
+            for (Class cls = object_getClass(probe); cls != Nil && cls != NSObject.class; cls = class_getSuperclass(cls)) {
+                unsigned int count = 0;
+                Method *methods = class_copyMethodList(cls, &count);
+                BOOL declares = NO;
+                for (unsigned int i = 0; i < count; i++) {
+                    if (sel_isEqual(method_getName(methods[i]), resume)) { declares = YES; break; }
+                }
+                free(methods);
+                if (!declares) continue;
+                Method method = class_getInstanceMethod(cls, resume);
+                if (method == NULL) continue;
+                __block IMP original = NULL;
+                IMP replacement = imp_implementationWithBlock(^(NSURLSessionTask *task) {
+                    @try {
+                        NSURL *url = task.currentRequest.URL ?: task.originalRequest.URL;
+                        NSString *host = url.host;
+                        if (host.length > 0 && task.state == NSURLSessionTaskStateSuspended &&
+                            adb_should_block(host.UTF8String)) {
+                            [task cancel];
+                        }
+                    } @catch (__unused NSException *exception) {}
+                    if (original != NULL) ((void (*)(id, SEL))original)(task, resume);
+                });
+                original = method_setImplementation(method, replacement);
             }
-            free(methods);
-            if (!declares) continue;
-            Method method = class_getInstanceMethod(cls, resume);
-            if (method == NULL) continue;
-            __block IMP original = NULL;
-            IMP replacement = imp_implementationWithBlock(^(NSURLSessionTask *task) {
-                @try {
-                    NSURL *url = task.currentRequest.URL ?: task.originalRequest.URL;
-                    NSString *host = url.host;
-                    if (host.length > 0 && task.state == NSURLSessionTaskStateSuspended &&
-                        adb_should_block(host.UTF8String)) {
-                        [task cancel];
-                    }
-                } @catch (__unused NSException *exception) {}
-                if (original != NULL) ((void (*)(id, SEL))original)(task, resume);
-            });
-            original = method_setImplementation(method, replacement);
-        }
-        [probe cancel];
-        [session invalidateAndCancel];
+            [probe cancel];
         } @catch (__unused NSException *exception) {}
     }
+}
+
+static IMP g_orig_session_wc_dq;
+static IMP g_orig_session_wc;
+static IMP g_orig_shared_session;
+static IMP g_orig_session_init_dq;
+
+static id adb_session_with_config_delegate_queue(id self, SEL _cmd, NSURLSessionConfiguration *configuration,
+                                                 id delegate, NSOperationQueue *queue) {
+    id result = ((id (*)(id, SEL, id, id, id))g_orig_session_wc_dq)(self, _cmd, configuration, delegate, queue);
+    if (result != nil) adb_hook_task_resume(result);
+    return result;
+}
+
+static id adb_session_with_config(id self, SEL _cmd, NSURLSessionConfiguration *configuration) {
+    id result = ((id (*)(id, SEL, id))g_orig_session_wc)(self, _cmd, configuration);
+    if (result != nil) adb_hook_task_resume(result);
+    return result;
+}
+
+static id adb_shared_session(id self, SEL _cmd) {
+    id result = ((id (*)(id, SEL))g_orig_shared_session)(self, _cmd);
+    if (result != nil) adb_hook_task_resume(result);
+    return result;
+}
+
+static id adb_session_init(id self, SEL _cmd, NSURLSessionConfiguration *configuration,
+                           id delegate, NSOperationQueue *queue) {
+    id result = ((id (*)(id, SEL, id, id, id))g_orig_session_init_dq)(self, _cmd, configuration, delegate, queue);
+    if (result != nil) adb_hook_task_resume(result);
+    return result;
+}
+
+static void adb_install_session_hooks(void) {
+    Class cls = NSClassFromString(@"NSURLSession");
+    if (cls == Nil) return;
+    Method m;
+    m = class_getClassMethod(cls, @selector(sessionWithConfiguration:delegate:delegateQueue:));
+    if (m != NULL) g_orig_session_wc_dq = method_setImplementation(m, (IMP)adb_session_with_config_delegate_queue);
+    m = class_getClassMethod(cls, @selector(sessionWithConfiguration:));
+    if (m != NULL) g_orig_session_wc = method_setImplementation(m, (IMP)adb_session_with_config);
+    m = class_getClassMethod(cls, @selector(sharedSession));
+    if (m != NULL) g_orig_shared_session = method_setImplementation(m, (IMP)adb_shared_session);
+    m = class_getInstanceMethod(cls, @selector(initWithConfiguration:delegate:delegateQueue:));
+    if (m != NULL) g_orig_session_init_dq = method_setImplementation(m, (IMP)adb_session_init);
 }
 
 typedef void (*mshook_fn)(void *symbol, void *replacement, void **original);
@@ -196,5 +257,7 @@ __attribute__((constructor)) static void adb_init(void) {
             hook_fn(async_start, (void *)adb_getaddrinfo_async_start, (void **)&g_orig_getaddrinfo_async_start);
         }
     }
-    adb_hook_task_resume();
+    @autoreleasepool {
+        adb_install_session_hooks();
+    }
 }

@@ -1369,6 +1369,7 @@ static void (*originalCCRoundLayout)(UIView *, SEL);
 static void (*originalCCSliderLayout)(UIView *, SEL);
 static void (*originalCCMRUSliderLayout)(UIView *, SEL);
 static void (*originalCCContentLayout)(UIView *, SEL);
+static BOOL ccAnyContainerVisible(void);
 
 static void ccApplyGlyphImageView(UIImageView *iv, UIColor *color, BOOL on, const void *imageKey, const void *tintKey);
 
@@ -1687,6 +1688,9 @@ static void ccApplyContainer(UIView *container) {
 
 static void ccApplyAllStyles(void) {
     if (!ccButtons) return;
+    if (ccEnabled && ccRGBEnabled && ccLink && ccLink.paused && ccAnyContainerVisible()) {
+        ccLink.paused = NO;
+    }
     for (UIView *button in ccButtons.allObjects) ccApplyButton(button);
     for (UIView *button in ccRoundButtons.allObjects) ccApplyRoundButton(button);
     for (UIView *slider in ccSliders.allObjects) ccApplySlider(slider);
@@ -1736,7 +1740,10 @@ static BOOL ccAnyContainerVisible(void) {
 }
 
 static void ccAdvanceColor(void) {
-    if (!ccAnyContainerVisible()) return;
+    if (!ccAnyContainerVisible()) {
+        if (ccLink && !ccLink.paused) ccLink.paused = YES;
+        return;
+    }
     double interval = ccClampedDouble(ccPrefs[@"RGBSpeed"], 0.12, 0.04, 0.30);
     CFTimeInterval now = CACurrentMediaTime();
     if (ccLastTick <= 0.0) {
@@ -1775,6 +1782,7 @@ static void ccUpdateTimer(void) {
     ccDriver = ccDriver ?: [[I20CCDisplayDriver alloc] init];
     ccLink = [CADisplayLink displayLinkWithTarget:ccDriver selector:@selector(tick:)];
     ccLink.preferredFramesPerSecond = 60;
+    ccLink.paused = !ccAnyContainerVisible();
     [ccLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 
@@ -1815,6 +1823,9 @@ static void hookedCCContentLayout(UIView *self, SEL sel) {
     if (ccContainers) {
         [ccContainers addObject:self];
         ccApplyContainer(self);
+        if (ccEnabled && ccRGBEnabled && ccLink && ccLink.paused && ccAnyContainerVisible()) {
+            ccLink.paused = NO;
+        }
     }
 }
 

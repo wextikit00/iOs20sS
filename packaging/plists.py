@@ -53,7 +53,7 @@ info = {
     "CFBundleIdentifier": "com.meow.ios20ss.app",
     "CFBundleName": "iOs20sS", "CFBundleDisplayName": "iOs20sS",
     "CFBundleExecutable": "iOs20sS", "CFBundlePackageType": "APPL",
-    "CFBundleVersion": "38", "CFBundleShortVersionString": "0.12.0",
+    "CFBundleVersion": "39", "CFBundleShortVersionString": "0.12.1",
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": ["en", "ru", "uk", "pl", "de", "fr"],
     "MinimumOSVersion": "16.7.4", "UIDeviceFamily": [1],

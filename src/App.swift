@@ -333,8 +333,13 @@ final class SettingsStore {
     private static let adBlockEnabledFile = adBlockDir + "/enabled"
 
     private static func writeAdBlockState(_ enabled: Bool) {
+        let desired = enabled ? "1" : "0"
+        let current = (try? String(contentsOfFile: adBlockEnabledFile, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if current == desired { return }
+        if !enabled && current == nil { return }
         try? FileManager.default.createDirectory(atPath: adBlockDir, withIntermediateDirectories: true)
-        try? (enabled ? "1" : "0").write(toFile: adBlockEnabledFile, atomically: true, encoding: .utf8)
+        try? desired.write(toFile: adBlockEnabledFile, atomically: true, encoding: .utf8)
         let name = CFNotificationName(rawValue: "com.meow.ios20ss.adblock-changed" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
     }

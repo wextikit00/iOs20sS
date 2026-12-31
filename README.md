@@ -13,6 +13,13 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
 
+## What's new in 0.12.1
+
+- **Faster and lighter Ad Block:** the tweak no longer creates a probe `NSURLSession` in every injected process at startup. The `NSURLSession` hooks install lazily when an app actually creates its first session, so processes that never use networking pay nothing.
+- **Fewer Ad Block syscalls:** the enabled flag is cached for 250 ms instead of opening the file on every DNS lookup, and the hosts file is still mmap'd only on first use.
+- **Battery-friendly Control Center RGB:** the 60 fps display link now pauses when Control Center is closed and resumes on open, instead of waking every frame in the background.
+- **Less disk I/O in the app:** the companion app no longer rewrites the Ad Block flag file or reposts its Darwin notification on launch when the state is already correct.
+
 ## What's new in 0.12.0
 
 - **Ukrainian language:** the whole app, alerts, backup dates, and the language picker are now available in Українська. Choose it in Settings → Language or leave Language on System with Ukrainian set as the iPhone language. All six languages (English, Russian, Ukrainian, Polish, German, French) share the same 378 localized strings.
@@ -68,7 +75,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.12.0_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.12.1_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
