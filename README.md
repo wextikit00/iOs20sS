@@ -38,7 +38,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.12.1_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.12.2_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
