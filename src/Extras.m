@@ -1,0 +1,1558 @@
+#import "Extras.h"
+#import <UIKit/UIKit.h>
+#import <dlfcn.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <limits.h>
+#import <math.h>
+#import <spawn.h>
+#import <stdlib.h>
+#import <sys/stat.h>
+
+extern char **environ;
+
+@interface NSObject (I20Applications)
++ (id)applicationProxyForIdentifier:(NSString *)identifier;
++ (id)sharedInstance;
+- (id)applicationWithBundleIdentifier:(NSString *)identifier;
+- (NSURL *)dataContainerURL;
+- (BOOL)isDeletable;
+- (BOOL)isPlaceholder;
+- (NSString *)displayName;
+- (NSNumber *)badgeValue;
+- (void)setBadgeValue:(NSNumber *)value;
+- (id)icon;
+- (NSString *)applicationBundleID;
+- (NSString *)leafIdentifier;
+- (void)_updateLabel;
+- (UIViewController *)_viewControllerForAncestor;
+- (UIView *)stackDimmingOverlayView;
+- (UIView *)viewForPreview;
+- (void)turnOnScreenFullyWithBacklightSource:(NSInteger)source;
+- (void)resetIdleTimer;
+- (void)setBackNavigationEntry:(id)entry;
++ (id)defaultWorkspace;
+- (BOOL)openApplicationWithBundleID:(NSString *)bundleID;
++ (BOOL)demoteAppToPlaceholderWithBundleID:(NSString *)identifier forReason:(NSUInteger)reason
+    waitForDeletion:(BOOL)wait error:(NSError **)error;
++ (BOOL)demoteAppToPlaceholderWithBundleID:(NSString *)identifier forReason:(NSUInteger)reason error:(NSError **)error;
+@end
+
+@interface SBSApplicationShortcutItem : NSObject
+@property(nonatomic, copy) NSString *type;
+@property(nonatomic, copy) NSString *localizedTitle;
+@end
+
+static BOOL noDimming;
+static BOOL notifHideBlur;
+static BOOL notifHideIcon;
+static BOOL notifCircleIcon;
+static CGFloat notifIconRadius = -1;
+static double notifAutoHideSeconds;
+static BOOL notifAutoClearRead;
+static BOOL notifHideTextLocked;
+static NSDictionary<NSString *, NSDictionary *> *notifAppOverrides;
+static NSString *lastAutoClearBundle;
+static char autoHideTokenKey;
+static BOOL appActions;
+static BOOL hideHomeBar;
+static BOOL hideBreadcrumbs;
+static BOOL transparentFolders;
+static BOOL doubleTapWake;
+static BOOL disableTodayView;
+static BOOL disableAppLibrary;
+static BOOL hideAppLabels;
+static BOOL hidePageDots;
+static BOOL hideDockBg;
+static BOOL hideBadges;
+static BOOL disableSpotlight;
+static BOOL hideUnlockPrompt;
+static NSDictionary<NSString *, NSString *> *appNames;
+static NSHashTable<UIView *> *trackedIconViews;
+static NSMapTable<UIView *, NSNumber *> *savedLabelHidden;
+static NSHashTable<UIView *> *trackedFolderViews;
+static NSMapTable<UIView *, NSNumber *> *savedPageControlHidden;
+static NSHashTable<UIView *> *trackedRootFolderViews;
+static NSMapTable<UIView *, NSNumber *> *savedSearchHidden;
+static NSHashTable<UIView *> *callToActionViews;
+static NSMapTable<UIView *, NSNumber *> *savedCallToActionHidden;
+static NSHashTable<UIView *> *dockViews;
+static NSMapTable<UIView *, NSNumber *> *savedDockAlpha;
+static NSHashTable<UIView *> *badgeViews;
+static NSMapTable<UIView *, NSNumber *> *savedBadgeHidden;
+static NSMapTable<UIView *, NSNumber *> *dimmingViews;
+static NSHashTable<UIView *> *notifications;
+static NSHashTable<UIView *> *notifContentViews;
+static NSHashTable *notifListControllers;
+static NSMapTable<UIView *, NSArray *> *savedMaterialState;
+static NSMapTable<UIView *, NSDictionary *> *savedIconState;
+static NSMapTable<UIView *, NSNumber *> *savedBadgedCornerRadius;
+static NSMapTable<UIView *, NSArray<NSNumber *> *> *savedBadgedState;
+static NSMapTable<UIView *, NSString *> *savedPrivacyText;
+static NSMapTable<UIView *, NSAttributedString *> *savedPrivacyAttr;
+static NSHashTable<UIView *> *homeBarViews;
+static NSMapTable<UIView *, NSNumber *> *savedHomeBarAlpha;
+static NSHashTable<UIView *> *folderViews;
+static NSMapTable<UIView *, NSNumber *> *savedFolderHidden;
+static NSMapTable<UIView *, UIColor *> *savedFolderBgColors;
+static NSHashTable<UITapGestureRecognizer *> *wakeRecognizers;
+static NSString *const manageShortcut = @"com.meow.ios20ss.manage-storage";
+static NSString *const managementErrorDomain = @"com.meow.ios20ss.app-management";
+static NSString *const appDataParent = @"/private/var/mobile/Containers/Data/Application";
+
+static NSError *operationError(NSString *message) {
+    return [NSError errorWithDomain:managementErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey:message}];
+}
+
+static id appProxy(NSString *identifier) {
+    if (!identifier.length) return nil;
+    return [NSClassFromString(@"LSApplicationProxy") applicationProxyForIdentifier:identifier];
+}
+
+static id sbApplication(NSString *identifier) {
+    id controller = [NSClassFromString(@"SBApplicationController") sharedInstance];
+    return [controller applicationWithBundleIdentifier:identifier];
+}
+
+static NSString *canonicalPath(NSURL *url) {
+    if (!url.isFileURL) return nil;
+    char resolved[PATH_MAX];
+    if (!realpath(url.fileSystemRepresentation, resolved)) return nil;
+    return [NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
+}
+
+static NSURL *privateContainer(id proxy) {
+    if (![proxy respondsToSelector:@selector(dataContainerURL)]) return nil;
+    NSURL *url = [proxy dataContainerURL];
+    if (!url.isFileURL) return nil;
+    NSString *path = canonicalPath(url);
+    NSString *parent = path.stringByDeletingLastPathComponent;
+    if (![parent isEqualToString:appDataParent] || ![[NSUUID alloc] initWithUUIDString:path.lastPathComponent]) return nil;
+    struct stat status;
+    if (lstat(path.fileSystemRepresentation, &status) || !S_ISDIR(status.st_mode)) return nil;
+    return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
+static BOOL deletable(id proxy) {
+    return [proxy respondsToSelector:@selector(isDeletable)] && [proxy isDeletable];
+}
+
+static BOOL canOffload(id proxy) {
+    Class installer = NSClassFromString(@"IXAppInstallCoordinator");
+    BOOL supported = [installer respondsToSelector:@selector(demoteAppToPlaceholderWithBundleID:forReason:waitForDeletion:error:)] ||
+        [installer respondsToSelector:@selector(demoteAppToPlaceholderWithBundleID:forReason:error:)];
+    return supported && deletable(proxy) &&
+        (![proxy respondsToSelector:@selector(isPlaceholder)] || ![proxy isPlaceholder]);
+}
+
+static NSArray<NSString *> *managedPaths(BOOL cacheOnly) {
+    return cacheOnly ? @[@"Library/Caches", @"tmp"] : @[@"Documents", @"Library", @"tmp"];
+}
+
+static BOOL isSafeDirectory(NSURL *url) {
+    NSString *path = url.path;
+    if (![canonicalPath(url) isEqualToString:path]) return NO;
+    struct stat status;
+    return lstat(path.fileSystemRepresentation, &status) == 0 && S_ISDIR(status.st_mode);
+}
+
+static NSDictionary *storageSizes(NSURL *root) {
+    if (!root) return nil;
+    unsigned long long dataBytes = 0, cacheBytes = 0;
+    BOOL complete = YES;
+    NSString *base = [root.path stringByAppendingString:@"/"];
+    NSArray *keys = @[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey, NSURLTotalFileAllocatedSizeKey, NSURLFileAllocatedSizeKey];
+    for (NSString *name in managedPaths(NO)) {
+        NSURL *directory = [root URLByAppendingPathComponent:name isDirectory:YES];
+        if (!isSafeDirectory(directory)) continue;
+        __block BOOL readable = YES;
+        NSDirectoryEnumerator *entries = [NSFileManager.defaultManager enumeratorAtURL:directory
+            includingPropertiesForKeys:keys options:0 errorHandler:^BOOL(__unused NSURL *url, __unused NSError *error) {
+                readable = NO;
+                return YES;
+            }];
+        for (NSURL *entry in entries) {
+            NSDictionary *resources = [entry resourceValuesForKeys:keys error:nil];
+            if ([resources[NSURLIsSymbolicLinkKey] boolValue]) {
+                [entries skipDescendants];
+                continue;
+            }
+            if (!resources) { readable = NO; continue; }
+            if (![resources[NSURLIsRegularFileKey] boolValue]) continue;
+            NSNumber *size = resources[NSURLTotalFileAllocatedSizeKey] ?: resources[NSURLFileAllocatedSizeKey];
+            if (!size) { readable = NO; continue; }
+            NSString *path = entry.path;
+            if ([path hasPrefix:[base stringByAppendingString:@"Library/Caches/"]] ||
+                [path hasPrefix:[base stringByAppendingString:@"tmp/"]]) cacheBytes += size.unsignedLongLongValue;
+            else dataBytes += size.unsignedLongLongValue;
+        }
+        complete &= readable && entries != nil;
+    }
+    return @{@"Data":@(dataBytes), @"Cache":@(cacheBytes), @"Complete":@(complete)};
+}
+
+typedef void *(*TerminateFn)(CFAllocatorRef, CFStringRef, uint64_t, CFErrorRef *);
+typedef void (*ReleaseTerminationFn)(void *);
+typedef int (*LaunchAppFn)(CFStringRef, BOOL);
+static TerminateFn terminateApplication;
+static ReleaseTerminationFn releaseTermination;
+static LaunchAppFn launchApplication;
+
+static NSError *wipe(NSString *identifier, NSURL *expectedRoot, BOOL cacheOnly) {
+    if (!terminateApplication || !releaseTermination) return operationError(@"iOS cannot safely stop this app.");
+    id proxy = appProxy(identifier);
+    if (!deletable(proxy) || ![privateContainer(proxy) isEqual:expectedRoot]) {
+        return operationError(@"The app container changed. Please reopen this menu.");
+    }
+    CFErrorRef underlying = NULL;
+    void *assertion = terminateApplication(NULL, (__bridge CFStringRef)identifier, 1, &underlying);
+    NSError *terminationError = CFBridgingRelease(underlying);
+    if (!assertion) return terminationError ?: operationError(@"Failed to stop the app.");
+    NSError *failure = nil;
+    NSFileManager *files = NSFileManager.defaultManager;
+    if (![privateContainer(appProxy(identifier)) isEqual:expectedRoot]) {
+        failure = operationError(@"The app container changed.");
+    }
+    for (NSString *path in failure ? @[] : managedPaths(cacheOnly)) {
+        NSURL *directory = [expectedRoot URLByAppendingPathComponent:path isDirectory:YES];
+        if (!isSafeDirectory(directory)) continue;
+        NSError *readingError = nil;
+        NSArray<NSURL *> *children = [files contentsOfDirectoryAtURL:directory includingPropertiesForKeys:nil options:0 error:&readingError];
+        if (!failure && readingError) failure = readingError;
+        for (NSURL *child in children) {
+            BOOL library = [path isEqualToString:@"Library"];
+            BOOL keepDirectory = library && [@[@"Caches", @"Preferences"] containsObject:child.lastPathComponent] && isSafeDirectory(child);
+            NSError *error = nil;
+            if (keepDirectory) {
+                NSArray<NSURL *> *contents = [files contentsOfDirectoryAtURL:child includingPropertiesForKeys:nil options:0 error:&error];
+                if (!failure && error) failure = error;
+                for (NSURL *file in contents) {
+                    error = nil;
+                    if (![files removeItemAtURL:file error:&error] && !failure) failure = error;
+                }
+            } else if (![files removeItemAtURL:child error:&error] && !failure) {
+                failure = error;
+            }
+        }
+    }
+    releaseTermination(assertion);
+    return failure;
+}
+
+static BOOL relaunchApp(NSString *identifier) {
+    if (!identifier.length || [identifier isEqualToString:@"com.apple.springboard"]) return NO;
+    Class wsClass = NSClassFromString(@"LSApplicationWorkspace");
+    SEL defaultSel = @selector(defaultWorkspace);
+    SEL openSel = @selector(openApplicationWithBundleID:);
+    if (wsClass && [wsClass respondsToSelector:defaultSel]) {
+        id ws = ((id (*)(id, SEL))objc_msgSend)(wsClass, defaultSel);
+        if (ws && [ws respondsToSelector:openSel]) {
+            if (((BOOL (*)(id, SEL, NSString *))objc_msgSend)(ws, openSel, identifier)) return YES;
+        }
+    }
+    if (launchApplication) {
+        return launchApplication((__bridge CFStringRef)identifier, NO) == 0;
+    }
+    return NO;
+}
+
+static void coldStart(NSString *identifier, NSURL *expectedRoot, void (^completion)(NSError *error)) {
+    if (!identifier.length || [identifier isEqualToString:@"com.apple.springboard"]) {
+        if (completion) completion(operationError(@"Cannot cold-start SpringBoard."));
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSError *error = wipe(identifier, expectedRoot, YES);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            if (!error) relaunchApp(identifier);
+            if (completion) completion(error);
+        });
+    });
+}
+
+static void coldStartRequested(__unused CFNotificationCenterRef center, __unused void *observer,
+    __unused CFNotificationName name, __unused const void *object, __unused CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *reqPath = @"/var/mobile/Library/Application Support/iOs20sS/coldstart.txt";
+        NSString *bid = [[NSString stringWithContentsOfFile:reqPath encoding:NSUTF8StringEncoding error:nil]
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        [NSFileManager.defaultManager removeItemAtPath:reqPath error:nil];
+        if (!bid.length || [bid isEqualToString:@"com.apple.springboard"]) return;
+        id proxy = appProxy(bid);
+        NSURL *root = privateContainer(proxy);
+        if (!root || !deletable(proxy)) return;
+        coldStart(bid, root, nil);
+    });
+}
+
+static NSError *offload(NSString *identifier, NSURL *root) {
+    id proxy = appProxy(identifier);
+    if (!canOffload(proxy) || ![privateContainer(proxy) isEqual:root]) return operationError(@"iOS cannot offload this app.");
+    Class cls = NSClassFromString(@"IXAppInstallCoordinator");
+    NSError *error = nil;
+    BOOL accepted = NO;
+    if ([cls respondsToSelector:@selector(demoteAppToPlaceholderWithBundleID:forReason:waitForDeletion:error:)]) {
+        accepted = [cls demoteAppToPlaceholderWithBundleID:identifier forReason:1 waitForDeletion:YES error:&error];
+    } else if ([cls respondsToSelector:@selector(demoteAppToPlaceholderWithBundleID:forReason:error:)]) {
+        accepted = [cls demoteAppToPlaceholderWithBundleID:identifier forReason:1 error:&error];
+    }
+    return accepted ? nil : error ?: operationError(@"System app offloading is unavailable.");
+}
+
+@interface I20AppStorageController : UITableViewController
+@property(nonatomic, copy) NSString *identifier;
+@property(nonatomic) NSURL *container;
+@property(nonatomic) NSDictionary *sizes;
+@property(nonatomic) BOOL busy;
+@property(nonatomic) BOOL sizeLoading;
+@end
+
+@implementation I20AppStorageController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+        target:self action:@selector(closePanel)];
+    self.title = [sbApplication(self.identifier) displayName] ?: self.identifier;
+    [self reloadStorage];
+}
+
+- (void)closePanel {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)reloadStorage {
+    NSURL *root = self.container;
+    if (!root) return;
+    self.sizeLoading = YES;
+    [self.tableView reloadData];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSDictionary *sizes = storageSizes(root);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.sizes = sizes;
+            self.sizeLoading = NO;
+            [self.tableView reloadData];
+        });
+    });
+}
+
+- (NSInteger)numberOfSectionsInTableView:(__unused UITableView *)tableView { return 3; }
+- (NSInteger)tableView:(__unused UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return section == 2 ? 5 : 2;
+}
+- (NSString *)tableView:(__unused UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    return @[@"Badge", @"Storage", @"Manage"][section];
+}
+
+- (NSString *)tableView:(__unused UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    if (section == 1) return @"File sizes inside the app's private container.";
+    if (section == 2) return @"Offloading keeps the app's documents and data.";
+    return nil;
+}
+
+- (UITableViewCell *)tableView:(__unused UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    BOOL available = NO;
+    if (path.section == 0) {
+        id app = sbApplication(self.identifier);
+        available = [app respondsToSelector:@selector(setBadgeValue:)];
+        cell.textLabel.text = path.row == 0 ? @"Set Number" : @"Clear Badge";
+        if (path.row == 0 && available) {
+            cell.detailTextLabel.text = [NSString stringWithFormat:@"%ld", (long)[[app badgeValue] integerValue]];
+        }
+    } else if (path.section == 1) {
+        cell.textLabel.text = path.row == 0 ? @"Data" : @"Cache & Temp Files";
+        NSNumber *bytes = self.sizes[path.row == 0 ? @"Data" : @"Cache"];
+        cell.detailTextLabel.text = self.sizeLoading ? @"…" : bytes
+            ? [NSByteCountFormatter stringFromByteCount:bytes.longLongValue countStyle:NSByteCountFormatterCountStyleFile] : @"Unavailable";
+        if (bytes && ![self.sizes[@"Complete"] boolValue] && !self.sizeLoading) {
+            cell.detailTextLabel.text = [@"≥ " stringByAppendingString:cell.detailTextLabel.text];
+        }
+    } else {
+        cell.textLabel.text = @[@"Cold Start", @"Rename Icon", @"Clear Cache", @"Clear Data", @"Offload App"][path.row];
+        if (path.row == 0) {
+            available = self.container && !self.sizeLoading && terminateApplication && releaseTermination &&
+                ![self.identifier isEqualToString:@"com.apple.springboard"];
+            cell.textLabel.textColor = available ? self.view.tintColor : UIColor.secondaryLabelColor;
+            cell.detailTextLabel.text = @"Kill · Cache · Launch";
+        } else if (path.row == 1) {
+            available = self.identifier.length > 0;
+            cell.textLabel.textColor = available ? self.view.tintColor : UIColor.secondaryLabelColor;
+            NSString *custom = appNames[self.identifier];
+            cell.detailTextLabel.text = custom.length ? custom : @"Default";
+        } else {
+            NSInteger op = path.row - 2;
+            available = self.container && !self.sizeLoading && (op < 2
+                ? terminateApplication && releaseTermination : canOffload(appProxy(self.identifier)));
+            cell.textLabel.textColor = available ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+        }
+    }
+    if (available && !self.busy) cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    else if (path.section != 1) cell.textLabel.enabled = NO;
+    return cell;
+}
+
+- (void)showError:(NSString *)message {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"iOs20sS" message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)setBadge:(NSInteger)value {
+    id application = sbApplication(self.identifier);
+    if (![application respondsToSelector:@selector(setBadgeValue:)]) return;
+    [application setBadgeValue:@(value)];
+    [self.tableView reloadData];
+}
+
+- (void)promptBadge {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Badge" message:@"Enter a number from 0 to 99999."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.keyboardType = UIKeyboardTypeNumberPad;
+        field.text = [NSString stringWithFormat:@"%ld", (long)[[sbApplication(self.identifier) badgeValue] integerValue]];
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *weakAlert = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        NSScanner *scanner = [NSScanner scannerWithString:weakAlert.textFields.firstObject.text ?: @""];
+        NSInteger count;
+        if ([scanner scanInteger:&count] && scanner.isAtEnd && count >= 0 && count <= 99999) [self setBadge:count];
+        else dispatch_async(dispatch_get_main_queue(), ^{ [self showError:@"Enter a number from 0 to 99999."]; });
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)confirmOperation:(NSInteger)row {
+    NSArray *titles = @[@"Clear Cache?", @"Clear Data?", @"Offload App?"];
+    NSArray *messages = @[@"Cached and temporary files will be deleted.", @"Local documents, preferences, and cache will be deleted. This cannot be undone.",
+        @"iOS will remove the app binary while keeping its documents and data. You can reinstall it from the App Store or original IPA."];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:titles[row] message:messages[row]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:row == 2 ? @"Offload" : @"Clear" style:UIAlertActionStyleDestructive
+        handler:^(__unused UIAlertAction *action) {
+            self.busy = YES;
+            self.modalInPresentation = YES;
+            self.navigationItem.rightBarButtonItem.enabled = NO;
+            [self.tableView reloadData];
+            NSString *identifier = self.identifier;
+            NSURL *root = self.container;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                NSError *error = row == 2 ? offload(identifier, root) : wipe(identifier, root, row == 0);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    self.busy = NO;
+                    self.modalInPresentation = NO;
+                    self.navigationItem.rightBarButtonItem.enabled = YES;
+                    [self reloadStorage];
+                    if (error) [self showError:error.localizedDescription];
+                    else if (row == 2) [self closePanel];
+                });
+            });
+        }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)promptRename {
+    NSString *identifier = self.identifier;
+    if (!identifier.length) return;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Rename Icon"
+        message:@"Enter a custom Home Screen name, or leave empty to restore the default."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = appNames[identifier] ?: @"";
+        field.placeholder = @"Default Name";
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak UIAlertController *weakAlert = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        NSString *path = @"/var/mobile/Library/Preferences/com.meow.ios20ss.plist";
+        NSMutableDictionary *prefs = [[NSDictionary dictionaryWithContentsOfFile:path] mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSMutableDictionary *names = [prefs[@"AppNames"] isKindOfClass:NSDictionary.class]
+            ? [prefs[@"AppNames"] mutableCopy] : [NSMutableDictionary dictionary];
+        NSString *raw = [weakAlert.textFields.firstObject.text ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (raw.length) names[identifier] = raw;
+        else [names removeObjectForKey:identifier];
+        if (names.count) prefs[@"AppNames"] = names;
+        else [prefs removeObjectForKey:@"AppNames"];
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:prefs format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+        if (data && [data writeToFile:path atomically:YES]) {
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                CFSTR("com.meow.ios20ss.settings-changed"), NULL, NULL, true);
+            [self.tableView reloadData];
+        }
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)runColdStart {
+    self.busy = YES;
+    self.modalInPresentation = YES;
+    self.navigationItem.rightBarButtonItem.enabled = NO;
+    [self.tableView reloadData];
+    coldStart(self.identifier, self.container, ^(NSError *error) {
+        self.busy = NO;
+        self.modalInPresentation = NO;
+        self.navigationItem.rightBarButtonItem.enabled = YES;
+        if (error) {
+            [self reloadStorage];
+            [self showError:error.localizedDescription];
+        } else {
+            [self closePanel];
+        }
+    });
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
+    BOOL active = [tableView cellForRowAtIndexPath:path].selectionStyle != UITableViewCellSelectionStyleNone;
+    [tableView deselectRowAtIndexPath:path animated:YES];
+    if (!active || self.busy) return;
+    if (path.section == 0) {
+        if (path.row == 0) [self promptBadge];
+        else [self setBadge:0];
+    } else if (path.section == 2) {
+        if (path.row == 0) [self runColdStart];
+        else if (path.row == 1) [self promptRename];
+        else [self confirmOperation:path.row - 2];
+    }
+}
+
+@end
+
+static void (*originalSetShortcuts)(UIView *, SEL, NSArray *);
+static void (*originalActivate)(Class, SEL, SBSApplicationShortcutItem *, NSString *, UIView *);
+static NSUInteger (*originalSection)(SBSApplicationShortcutItem *, SEL);
+
+static void setShortcuts(UIView *view, SEL selector, NSArray *items) {
+    [trackedIconViews addObject:view];
+    if (appActions && [view respondsToSelector:@selector(icon)]) {
+        id icon = [view icon];
+        NSString *identifier = [icon respondsToSelector:@selector(applicationBundleID)] ? [icon applicationBundleID] : nil;
+        id proxy = appProxy(identifier);
+        Class cls = NSClassFromString(@"SBSApplicationShortcutItem");
+        if (identifier.length && cls && deletable(proxy) && privateContainer(proxy)) {
+            NSMutableArray *actions = items ? [items mutableCopy] : [NSMutableArray array];
+            for (SBSApplicationShortcutItem *item in actions) {
+                if ([[item type] isEqualToString:manageShortcut]) {
+                    originalSetShortcuts(view, selector, items);
+                    return;
+                }
+            }
+            SBSApplicationShortcutItem *action = [[cls alloc] init];
+            [action setType:manageShortcut];
+            [action setLocalizedTitle:@"iOs20sS · Storage"];
+            [actions insertObject:action atIndex:0];
+            items = actions;
+        }
+    }
+    originalSetShortcuts(view, selector, items);
+}
+
+static NSUInteger shortcutSection(SBSApplicationShortcutItem *item, SEL selector) {
+    return [[item type] isEqualToString:manageShortcut] ? 2 : originalSection(item, selector);
+}
+
+static void activateShortcut(Class cls, SEL selector, SBSApplicationShortcutItem *item, NSString *identifier, UIView *iconView) {
+    if (![[item type] isEqualToString:manageShortcut]) {
+        originalActivate(cls, selector, item, identifier, iconView);
+        return;
+    }
+    id proxy = appProxy(identifier);
+    NSURL *root = privateContainer(proxy);
+    if (!appActions || !root || !deletable(proxy)) return;
+    UIViewController *presenter = [iconView respondsToSelector:@selector(_viewControllerForAncestor)]
+        ? [iconView _viewControllerForAncestor] : iconView.window.rootViewController;
+    if (!presenter) presenter = iconView.window.rootViewController;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        if (!presenter.viewIfLoaded.window || presenter.presentedViewController) return;
+        I20AppStorageController *panel = [[I20AppStorageController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+        panel.identifier = identifier;
+        panel.container = root;
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:panel];
+        [presenter presentViewController:navigation animated:YES completion:nil];
+    });
+}
+
+static void (*originalNotificationLayout)(UIViewController *, SEL);
+static void (*originalContentLayout)(UIView *, SEL);
+
+static id valueForKeyOrIvar(id obj, NSString *key) {
+    if (!obj || !key.length) return nil;
+    if ([obj respondsToSelector:NSSelectorFromString(key)]) {
+        return [obj valueForKey:key];
+    }
+    Ivar ivar = class_getInstanceVariable([obj class], [[@"_" stringByAppendingString:key] UTF8String]);
+    if (!ivar) ivar = class_getInstanceVariable([obj class], key.UTF8String);
+    return ivar ? object_getIvar(obj, ivar) : nil;
+}
+
+static UIView *dimmingOverlay(UIView *view) {
+    if ([view respondsToSelector:@selector(stackDimmingOverlayView)]) return [view stackDimmingOverlayView];
+    Ivar ivar = class_getInstanceVariable(view.class, "_stackDimmingOverlayView");
+    id overlay = ivar ? object_getIvar(view, ivar) : nil;
+    return [overlay isKindOfClass:UIView.class] ? overlay : nil;
+}
+
+static void hideDimming(UIView *view) {
+    UIView *overlay = dimmingOverlay(view);
+    if (!overlay) return;
+    if (![dimmingViews objectForKey:overlay]) [dimmingViews setObject:@(overlay.hidden) forKey:overlay];
+    overlay.hidden = YES;
+}
+
+static void applyNotifBlur(UIView *view) {
+    id matObj = valueForKeyOrIvar(view, @"backgroundMaterialView");
+    if (![matObj isKindOfClass:UIView.class]) return;
+    UIView *material = (UIView *)matObj;
+    if (notifHideBlur) {
+        if (![savedMaterialState objectForKey:material]) {
+            [savedMaterialState setObject:@[@(material.hidden), @(material.alpha)] forKey:material];
+        }
+        material.hidden = YES;
+        material.alpha = 0.0;
+    } else {
+        NSArray *saved = [savedMaterialState objectForKey:material];
+        if (saved.count == 2) {
+            material.hidden = [saved[0] boolValue];
+            material.alpha = [saved[1] doubleValue];
+            [savedMaterialState removeObjectForKey:material];
+        }
+    }
+}
+
+static void applyNotifIconShape(UIView *iconView) {
+    if (!iconView) return;
+    BOOL customShape = notifCircleIcon || notifIconRadius >= 0;
+    if (customShape) {
+        if (![savedIconState objectForKey:iconView]) {
+            NSMutableDictionary *orig = [NSMutableDictionary dictionary];
+            orig[@"radius"] = @(iconView.layer.cornerRadius);
+            orig[@"clips"] = @(iconView.clipsToBounds);
+            if (iconView.layer.cornerCurve) orig[@"curve"] = iconView.layer.cornerCurve;
+            if (iconView.layer.mask) orig[@"mask"] = iconView.layer.mask;
+            [savedIconState setObject:orig forKey:iconView];
+        }
+        iconView.clipsToBounds = YES;
+        iconView.layer.mask = nil;
+        if (notifCircleIcon) {
+            CGFloat side = MIN(iconView.bounds.size.width, iconView.bounds.size.height);
+            iconView.layer.cornerCurve = kCACornerCurveCircular;
+            iconView.layer.cornerRadius = side > 0 ? side / 2.0 : 0.0;
+        } else {
+            iconView.layer.cornerCurve = kCACornerCurveContinuous;
+            iconView.layer.cornerRadius = notifIconRadius;
+        }
+    } else {
+        NSDictionary *orig = [savedIconState objectForKey:iconView];
+        if (orig) {
+            iconView.layer.cornerRadius = [orig[@"radius"] doubleValue];
+            iconView.clipsToBounds = [orig[@"clips"] boolValue];
+            if (orig[@"curve"]) iconView.layer.cornerCurve = orig[@"curve"];
+            iconView.layer.mask = orig[@"mask"];
+            [savedIconState removeObjectForKey:iconView];
+        }
+    }
+}
+
+static BOOL isDeviceLocked(void) {
+    Class aggClass = NSClassFromString(@"SBLockStateAggregator");
+    if (aggClass && [aggClass respondsToSelector:@selector(sharedInstance)]) {
+        id agg = ((id (*)(id, SEL))objc_msgSend)(aggClass, @selector(sharedInstance));
+        SEL hasSel = NSSelectorFromString(@"hasAnyLockState");
+        if (agg && [agg respondsToSelector:hasSel]) {
+            return ((BOOL (*)(id, SEL))objc_msgSend)(agg, hasSel);
+        }
+    }
+    Class mgrClass = NSClassFromString(@"SBLockScreenManager");
+    if (mgrClass && [mgrClass respondsToSelector:@selector(sharedInstance)]) {
+        id mgr = ((id (*)(id, SEL))objc_msgSend)(mgrClass, @selector(sharedInstance));
+        SEL uiLockedSel = NSSelectorFromString(@"isUILocked");
+        if (mgr && [mgr respondsToSelector:uiLockedSel]) {
+            return ((BOOL (*)(id, SEL))objc_msgSend)(mgr, uiLockedSel);
+        }
+    }
+    return NO;
+}
+
+static NSInteger minutesFromHHMM(NSString *str, NSInteger fallback) {
+    if (![str isKindOfClass:NSString.class]) return fallback;
+    NSArray<NSString *> *parts = [str componentsSeparatedByString:@":"];
+    if (parts.count != 2) return fallback;
+    NSInteger h = parts[0].integerValue;
+    NSInteger m = parts[1].integerValue;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return fallback;
+    return h * 60 + m;
+}
+
+static BOOL isNowInRange(NSInteger startMin, NSInteger endMin) {
+    NSDateComponents *comps = [NSCalendar.currentCalendar components:(NSCalendarUnitHour | NSCalendarUnitMinute) fromDate:NSDate.date];
+    NSInteger nowMin = comps.hour * 60 + comps.minute;
+    if (startMin == endMin) return YES;
+    if (startMin < endMin) return nowMin >= startMin && nowMin < endMin;
+    return nowMin >= startMin || nowMin < endMin;
+}
+
+static BOOL shouldSuppressNotification(id request) {
+    if (!request || !notifAppOverrides.count) return NO;
+    id section = valueForKeyOrIvar(request, @"sectionIdentifier");
+    if (![section isKindOfClass:NSString.class] || ![section length]) return NO;
+    NSDictionary *override = notifAppOverrides[section];
+    if (![override isKindOfClass:NSDictionary.class]) return NO;
+
+    if ([override[@"DNDEnabled"] boolValue]) return YES;
+
+    if ([override[@"QuietHoursEnabled"] boolValue]) {
+        NSInteger startMin = minutesFromHHMM(override[@"QuietStart"], 23 * 60);
+        NSInteger endMin = minutesFromHHMM(override[@"QuietEnd"], 8 * 60);
+        if (isNowInRange(startMin, endMin)) {
+            NSString *filterRaw = [override[@"QuietThreadFilter"] isKindOfClass:NSString.class]
+                ? [override[@"QuietThreadFilter"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
+                : @"";
+            if (!filterRaw.length) return YES;
+
+            id content = valueForKeyOrIvar(request, @"content");
+            NSMutableString *haystack = [NSMutableString string];
+            for (NSString *k in @[@"threadIdentifier"]) {
+                id v = valueForKeyOrIvar(request, k);
+                if ([v isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", v];
+            }
+            if (content) {
+                for (NSString *k in @[@"title", @"subtitle", @"message", @"header"]) {
+                    id v = valueForKeyOrIvar(content, k);
+                    if ([v isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", v];
+                }
+            }
+            for (NSString *part in [filterRaw componentsSeparatedByString:@","]) {
+                NSString *needle = [part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                if (needle.length && [haystack rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                    return YES;
+                }
+            }
+        }
+    }
+    return NO;
+}
+
+static void applyPrivacyToLabel(UIView *labelView, NSString *placeholder, BOOL shouldRedact) {
+    if (!labelView) return;
+    SEL textSel = @selector(text);
+    SEL setTextSel = @selector(setText:);
+    if (![labelView respondsToSelector:textSel] || ![labelView respondsToSelector:setTextSel]) return;
+    BOOL supportsAttr = [labelView respondsToSelector:@selector(attributedText)] &&
+                        [labelView respondsToSelector:@selector(setAttributedText:)];
+    NSString *currentText = ((id (*)(id, SEL))objc_msgSend)(labelView, textSel);
+    if (shouldRedact) {
+        BOOL hasNewContent = currentText.length > 0 && ![currentText isEqualToString:placeholder];
+        if (hasNewContent || (![savedPrivacyText objectForKey:labelView] && ![savedPrivacyAttr objectForKey:labelView])) {
+            NSAttributedString *currentAttr = supportsAttr ? ((id (*)(id, SEL))objc_msgSend)(labelView, @selector(attributedText)) : nil;
+            if (currentAttr.length) {
+                [savedPrivacyAttr setObject:[currentAttr copy] forKey:labelView];
+                [savedPrivacyText removeObjectForKey:labelView];
+            } else if (currentText.length) {
+                [savedPrivacyText setObject:[currentText copy] forKey:labelView];
+                [savedPrivacyAttr removeObjectForKey:labelView];
+            }
+        }
+        if (![currentText isEqualToString:placeholder]) {
+            ((void (*)(id, SEL, NSString *))objc_msgSend)(labelView, setTextSel, placeholder);
+        }
+    } else {
+        NSAttributedString *attr = [savedPrivacyAttr objectForKey:labelView];
+        NSString *txt = [savedPrivacyText objectForKey:labelView];
+        if (attr && supportsAttr) {
+            ((void (*)(id, SEL, NSAttributedString *))objc_msgSend)(labelView, @selector(setAttributedText:), attr);
+            [savedPrivacyAttr removeObjectForKey:labelView];
+        } else if (txt) {
+            ((void (*)(id, SEL, NSString *))objc_msgSend)(labelView, setTextSel, txt);
+            [savedPrivacyText removeObjectForKey:labelView];
+        }
+    }
+}
+
+static void applyBadgedCornerRadius(UIView *badged, UIView *iconView) {
+    SEL getRadiusSel = NSSelectorFromString(@"iconViewCornerRadius");
+    SEL setRadiusSel = NSSelectorFromString(@"setIconViewCornerRadius:");
+    if (![badged respondsToSelector:getRadiusSel] || ![badged respondsToSelector:setRadiusSel]) return;
+    BOOL customShape = notifCircleIcon || notifIconRadius >= 0;
+    if (!customShape) {
+        NSNumber *orig = [savedBadgedCornerRadius objectForKey:badged];
+        if (!orig) return;
+        ((void (*)(id, SEL, CGFloat))objc_msgSend)(badged, setRadiusSel, orig.doubleValue);
+        [savedBadgedCornerRadius removeObjectForKey:badged];
+        return;
+    }
+    if (![savedBadgedCornerRadius objectForKey:badged]) {
+        CGFloat origRadius = ((CGFloat (*)(id, SEL))objc_msgSend)(badged, getRadiusSel);
+        [savedBadgedCornerRadius setObject:@(origRadius) forKey:badged];
+    }
+    CGFloat side = MIN(iconView.bounds.size.width, iconView.bounds.size.height);
+    CGFloat targetRadius = notifCircleIcon ? (side > 0 ? side / 2.0 : 0.0) : notifIconRadius;
+    ((void (*)(id, SEL, CGFloat))objc_msgSend)(badged, setRadiusSel, targetRadius);
+}
+
+static void applyNotifContent(UIView *contentView) {
+    if (!contentView) return;
+    [notifContentViews addObject:contentView];
+
+    BOOL redact = notifHideTextLocked && isDeviceLocked();
+    id secondaryObj = valueForKeyOrIvar(contentView, @"secondaryTextElement");
+    if ([secondaryObj isKindOfClass:UIView.class]) {
+        applyPrivacyToLabel((UIView *)secondaryObj, @"Unlock to view", redact);
+    }
+
+    id badgedObj = valueForKeyOrIvar(contentView, @"badgedIconView");
+    if (![badgedObj isKindOfClass:UIView.class]) return;
+    UIView *badged = (UIView *)badgedObj;
+    id iconObj = valueForKeyOrIvar(badged, @"iconView");
+    if ([iconObj isKindOfClass:UIView.class]) {
+        UIView *iconView = (UIView *)iconObj;
+        applyNotifIconShape(iconView);
+        applyBadgedCornerRadius(badged, iconView);
+    }
+
+    if (notifHideIcon) {
+        if (![savedBadgedState objectForKey:badged]) {
+            [savedBadgedState setObject:@[@(badged.hidden), @(badged.alpha)] forKey:badged];
+        }
+        CGFloat iconWidth = badged.frame.size.width;
+        CGFloat shift = iconWidth > 0 ? (iconWidth + 8.0) : 0.0;
+        badged.hidden = YES;
+        badged.alpha = 0.0;
+        if (shift > 0) {
+            for (NSString *labelKey in @[@"primaryTextLabel", @"secondaryTextElement", @"footerTextLabel"]) {
+                id lblObj = valueForKeyOrIvar(contentView, labelKey);
+                if (![lblObj isKindOfClass:UIView.class]) continue;
+                UIView *lbl = (UIView *)lblObj;
+                CGRect f = lbl.frame;
+                if (f.origin.x > badged.frame.origin.x + 8.0) {
+                    f.origin.x -= shift;
+                    f.size.width += shift;
+                    lbl.frame = f;
+                }
+            }
+        }
+    } else {
+        NSArray<NSNumber *> *saved = [savedBadgedState objectForKey:badged];
+        if (saved.count == 2) {
+            badged.hidden = [saved[0] boolValue];
+            badged.alpha = [saved[1] doubleValue];
+            [savedBadgedState removeObjectForKey:badged];
+            [contentView setNeedsLayout];
+        }
+    }
+}
+
+static void layoutNotifContent(UIView *self, SEL selector) {
+    originalContentLayout(self, selector);
+    applyNotifContent(self);
+}
+
+static void scheduleAutoHide(UIViewController *controller, UIView *view) {
+    if (notifAutoHideSeconds <= 0.0 || !controller || !view) return;
+    NSString *winCls = NSStringFromClass(view.window.class).lowercaseString;
+    BOOL looksLikeBanner = [winCls containsString:@"banner"] || [winCls containsString:@"notification"];
+    if (!looksLikeBanner) return;
+    NSUUID *token = [NSUUID UUID];
+    objc_setAssociatedObject(controller, &autoHideTokenKey, token, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIViewController *weakCtrl = controller;
+    __weak UIView *weakView = view;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(notifAutoHideSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController *c = weakCtrl;
+        UIView *v = weakView;
+        if (!c || !v) return;
+        NSUUID *current = objc_getAssociatedObject(c, &autoHideTokenKey);
+        if (![current isEqual:token]) return;
+        id req = valueForKeyOrIvar(c, @"notificationRequest");
+        SEL dismissSel = NSSelectorFromString(@"dismissBannerWithReason:");
+        if (req && [c.parentViewController respondsToSelector:dismissSel]) {
+            ((void (*)(id, SEL, NSString *))objc_msgSend)(c.parentViewController, dismissSel, @"iOs20sSAutoHide");
+            return;
+        }
+        [UIView animateWithDuration:0.25 animations:^{
+            v.alpha = 0.0;
+        }];
+    });
+}
+
+static void layoutNotification(UIViewController *controller, SEL selector) {
+    originalNotificationLayout(controller, selector);
+    UIView *view = [controller respondsToSelector:@selector(viewForPreview)]
+        ? [controller viewForPreview] : controller.viewIfLoaded;
+    if (!view) return;
+    [notifications addObject:view];
+    if (noDimming) hideDimming(view);
+    applyNotifBlur(view);
+    id contentObj = valueForKeyOrIvar(view, @"notificationContentView");
+    if ([contentObj isKindOfClass:UIView.class]) {
+        applyNotifContent((UIView *)contentObj);
+    }
+    if (notifAutoHideSeconds > 0.0 && view.window && !objc_getAssociatedObject(controller, &autoHideTokenKey)) {
+        scheduleAutoHide(controller, view);
+    }
+}
+
+static void (*originalListViewDidLoad)(UIViewController *, SEL);
+static void listViewDidLoad(UIViewController *self, SEL sel) {
+    originalListViewDidLoad(self, sel);
+    [notifListControllers addObject:self];
+}
+
+static void (*originalDispatcherPost)(id, SEL, id);
+static void hookedDispatcherPost(id self, SEL sel, id request) {
+    if (shouldSuppressNotification(request)) return;
+    originalDispatcherPost(self, sel, request);
+}
+
+static void (*originalBannerPost)(id, SEL, id);
+static void hookedBannerPost(id self, SEL sel, id request) {
+    if (shouldSuppressNotification(request)) return;
+    originalBannerPost(self, sel, request);
+}
+
+static void lockStateChanged(__unused CFNotificationCenterRef center, __unused void *observer,
+    __unused CFNotificationName name, __unused const void *object, __unused CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (UIView *content in notifContentViews.allObjects) {
+            applyNotifContent(content);
+        }
+    });
+}
+
+void I20ClearNotificationsForApp(NSString *bundleID) {
+    if (!notifAutoClearRead || !bundleID.length || [bundleID isEqualToString:@"com.apple.springboard"]) return;
+    if ([lastAutoClearBundle isEqualToString:bundleID]) return;
+    lastAutoClearBundle = [bundleID copy];
+    for (id controller in notifListControllers.allObjects) {
+        SEL clearSectionSel = NSSelectorFromString(@"notificationOptionsMenu:requestsClearingSectionWithIdentifier:");
+        SEL clearSectionsSel = NSSelectorFromString(@"notificationListComponent:requestsClearingNotificationRequestsInSections:");
+        if ([controller respondsToSelector:clearSectionSel]) {
+            ((void (*)(id, SEL, id, NSString *))objc_msgSend)(controller, clearSectionSel, nil, bundleID);
+        } else if ([controller respondsToSelector:clearSectionsSel]) {
+            ((void (*)(id, SEL, id, NSSet *))objc_msgSend)(controller, clearSectionsSel, nil, [NSSet setWithObject:bundleID]);
+        }
+    }
+}
+
+@interface I20WakeTarget : NSObject <UIGestureRecognizerDelegate>
+@end
+@implementation I20WakeTarget
+- (void)handleDoubleTap:(UITapGestureRecognizer *)gesture {
+    if (!doubleTapWake || gesture.state != UIGestureRecognizerStateEnded) return;
+    Class cls = NSClassFromString(@"SBBacklightController");
+    if (!cls || ![cls respondsToSelector:@selector(sharedInstance)]) return;
+    id controller = ((id (*)(id, SEL))objc_msgSend)(cls, @selector(sharedInstance));
+    if (!controller) return;
+    SEL turnOn = @selector(turnOnScreenFullyWithBacklightSource:);
+    if ([controller respondsToSelector:turnOn]) [controller turnOnScreenFullyWithBacklightSource:1];
+    SEL resetIdle = @selector(resetIdleTimer);
+    if ([controller respondsToSelector:resetIdle]) [controller resetIdleTimer];
+}
+
+- (BOOL)gestureRecognizer:(__unused UIGestureRecognizer *)gestureRecognizer
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:(__unused UIGestureRecognizer *)otherGestureRecognizer {
+    return YES;
+}
+@end
+
+static I20WakeTarget *wakeTarget;
+
+static void (*originalGrabberLayout)(UIView *, SEL);
+static void (*originalGrabberMove)(UIView *, SEL);
+static void (*originalGrabberSetAlpha)(UIView *, SEL, CGFloat);
+static void (*originalPillLayout)(UIView *, SEL);
+static void (*originalPillMove)(UIView *, SEL);
+static void (*originalPillSetAlpha)(UIView *, SEL, CGFloat);
+
+static void applyHomeBar(UIView *view, void (*setAlpha)(UIView *, SEL, CGFloat)) {
+    if (!view || !setAlpha) return;
+    [homeBarViews addObject:view];
+    if (hideHomeBar) {
+        if (![savedHomeBarAlpha objectForKey:view] && view.alpha > 0.01) {
+            [savedHomeBarAlpha setObject:@(view.alpha) forKey:view];
+        }
+        if (view.alpha != 0.0) setAlpha(view, @selector(setAlpha:), 0.0);
+    }
+}
+
+static void grabberLayout(UIView *self, SEL sel) {
+    originalGrabberLayout(self, sel);
+    applyHomeBar(self, originalGrabberSetAlpha);
+}
+static void grabberMove(UIView *self, SEL sel) {
+    originalGrabberMove(self, sel);
+    applyHomeBar(self, originalGrabberSetAlpha);
+}
+static void grabberSetAlpha(UIView *self, SEL sel, CGFloat alpha) {
+    [homeBarViews addObject:self];
+    if (hideHomeBar) {
+        if (![savedHomeBarAlpha objectForKey:self] && alpha > 0.01) {
+            [savedHomeBarAlpha setObject:@(alpha) forKey:self];
+        }
+        alpha = 0.0;
+    }
+    originalGrabberSetAlpha(self, sel, alpha);
+}
+
+static void pillLayout(UIView *self, SEL sel) {
+    originalPillLayout(self, sel);
+    applyHomeBar(self, originalPillSetAlpha);
+}
+static void pillMove(UIView *self, SEL sel) {
+    originalPillMove(self, sel);
+    applyHomeBar(self, originalPillSetAlpha);
+}
+static void pillSetAlpha(UIView *self, SEL sel, CGFloat alpha) {
+    [homeBarViews addObject:self];
+    if (hideHomeBar) {
+        if (![savedHomeBarAlpha objectForKey:self] && alpha > 0.01) {
+            [savedHomeBarAlpha setObject:@(alpha) forKey:self];
+        }
+        alpha = 0.0;
+    }
+    originalPillSetAlpha(self, sel, alpha);
+}
+
+static void (*originalSetBackNav)(id, SEL, id);
+static NSString *(*originalBreadcrumbTitle)(id, SEL);
+
+static void hookedSetBackNav(id self, SEL sel, id entry) {
+    originalSetBackNav(self, sel, hideBreadcrumbs ? nil : entry);
+}
+
+static NSString *hookedBreadcrumbTitle(id self, SEL sel) {
+    return hideBreadcrumbs ? nil : originalBreadcrumbTitle(self, sel);
+}
+
+static void hideViewSaved(UIView *view) {
+    if (!view) return;
+    [folderViews addObject:view];
+    if (![savedFolderHidden objectForKey:view]) {
+        [savedFolderHidden setObject:@(view.hidden) forKey:view];
+    }
+    if (!view.hidden) view.hidden = YES;
+}
+
+static void applyFolderTransparency(UIView *view) {
+    if (!view) return;
+    [folderViews addObject:view];
+    if (!transparentFolders) return;
+
+    NSString *clsName = NSStringFromClass(view.class);
+    if ([clsName containsString:@"FolderIconImageView"]) {
+        Ivar ivar = class_getInstanceVariable(view.class, "_backgroundView");
+        id bg = ivar ? object_getIvar(view, ivar) : nil;
+        if ([bg isKindOfClass:UIView.class]) hideViewSaved((UIView *)bg);
+        return;
+    }
+    if ([clsName containsString:@"FolderBackgroundView"]) {
+        if (![savedFolderBgColors objectForKey:view]) {
+            [savedFolderBgColors setObject:view.backgroundColor ?: (id)NSNull.null forKey:view];
+        }
+        if (![view.backgroundColor isEqual:UIColor.clearColor]) view.backgroundColor = UIColor.clearColor;
+        for (NSString *ivarName in @[@"_blurView", @"_backgroundView", @"_vignetteView"]) {
+            Ivar ivar = class_getInstanceVariable(view.class, ivarName.UTF8String);
+            id sub = ivar ? object_getIvar(view, ivar) : nil;
+            if ([sub isKindOfClass:UIView.class]) hideViewSaved((UIView *)sub);
+        }
+        for (UIView *sub in view.subviews) {
+            NSString *subCls = NSStringFromClass(sub.class);
+            if ([sub isKindOfClass:UIVisualEffectView.class] ||
+                [subCls containsString:@"MaterialView"] ||
+                [subCls containsString:@"Backdrop"]) {
+                hideViewSaved(sub);
+            }
+        }
+    }
+}
+
+static void (*originalFolderBgLayout)(UIView *, SEL);
+static void (*originalFolderBgMove)(UIView *, SEL);
+static void (*originalFolderIconLayout)(UIView *, SEL);
+static void (*originalFolderIconMove)(UIView *, SEL);
+
+static void folderBgLayout(UIView *self, SEL sel) { originalFolderBgLayout(self, sel); applyFolderTransparency(self); }
+static void folderBgMove(UIView *self, SEL sel) { originalFolderBgMove(self, sel); applyFolderTransparency(self); }
+static void folderIconLayout(UIView *self, SEL sel) { originalFolderIconLayout(self, sel); applyFolderTransparency(self); }
+static void folderIconMove(UIView *self, SEL sel) { originalFolderIconMove(self, sel); applyFolderTransparency(self); }
+
+static void (*originalCoverSheetDidLoad)(UIViewController *, SEL);
+
+static void attachWakeGesture(UIViewController *controller) {
+    UIView *view = controller.viewIfLoaded;
+    if (!view) return;
+    for (UIGestureRecognizer *existing in view.gestureRecognizers) {
+        if (existing.delegate == wakeTarget) {
+            existing.enabled = doubleTapWake;
+            return;
+        }
+    }
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:wakeTarget action:@selector(handleDoubleTap:)];
+    tap.numberOfTapsRequired = 2;
+    tap.cancelsTouchesInView = NO;
+    tap.delaysTouchesBegan = NO;
+    tap.delaysTouchesEnded = NO;
+    tap.delegate = wakeTarget;
+    tap.enabled = doubleTapWake;
+    [view addGestureRecognizer:tap];
+    [wakeRecognizers addObject:tap];
+}
+
+static void coverSheetDidLoad(UIViewController *self, SEL sel) {
+    originalCoverSheetDidLoad(self, sel);
+    attachWakeGesture(self);
+}
+
+static NSString *(*originalAppIconDisplayNameForLocation)(id, SEL, id);
+static NSString *(*originalAppIconDisplayName)(id, SEL);
+static BOOL (*originalTodayAllowed)(id, SEL);
+static BOOL (*originalLeadingHidden)(id, SEL);
+static void (*originalSetLeadingHidden)(id, SEL, BOOL);
+static NSUInteger (*originalLeadingCount)(id, SEL);
+static void (*originalPresentToday)(id, SEL);
+static BOOL (*originalAppLibSupported)(id, SEL);
+static BOOL (*originalAppLibAllowed)(id, SEL);
+static NSUInteger (*originalTrailingCount)(id, SEL);
+static BOOL (*originalTrailingIndicated)(id, SEL);
+
+static NSString *customNameForIcon(id icon) {
+    if (!appNames.count || !icon) return nil;
+    NSString *bid = nil;
+    if ([icon respondsToSelector:@selector(applicationBundleID)]) bid = [icon applicationBundleID];
+    if (!bid.length && [icon respondsToSelector:@selector(leafIdentifier)]) bid = [icon leafIdentifier];
+    id name = bid.length ? appNames[bid] : nil;
+    return ([name isKindOfClass:NSString.class] && [name length] > 0) ? name : nil;
+}
+
+static NSString *hookedIconNameForLoc(id self, SEL sel, id loc) {
+    return customNameForIcon(self) ?: originalAppIconDisplayNameForLocation(self, sel, loc);
+}
+
+static NSString *hookedIconName(id self, SEL sel) {
+    return customNameForIcon(self) ?: originalAppIconDisplayName(self, sel);
+}
+
+static BOOL hookedTodayAllowed(id self, SEL sel) { return disableTodayView ? NO : originalTodayAllowed(self, sel); }
+static BOOL hookedLeadingHidden(id self, SEL sel) { return disableTodayView ? YES : originalLeadingHidden(self, sel); }
+static void hookedSetLeadingHidden(id self, SEL sel, BOOL hidden) { originalSetLeadingHidden(self, sel, disableTodayView ? YES : hidden); }
+static NSUInteger hookedLeadingCount(id self, SEL sel) { return disableTodayView ? 0 : originalLeadingCount(self, sel); }
+static void hookedPresentToday(id self, SEL sel) { if (!disableTodayView) originalPresentToday(self, sel); }
+static BOOL hookedAppLibSupported(id self, SEL sel) { return disableAppLibrary ? NO : originalAppLibSupported(self, sel); }
+static BOOL hookedAppLibAllowed(id self, SEL sel) { return disableAppLibrary ? NO : originalAppLibAllowed(self, sel); }
+static NSUInteger hookedTrailingCount(id self, SEL sel) { return disableAppLibrary ? 0 : originalTrailingCount(self, sel); }
+static BOOL hookedTrailingIndicated(id self, SEL sel) { return disableAppLibrary ? NO : originalTrailingIndicated(self, sel); }
+
+static BOOL (*originalShouldShowLabel)(UIView *, SEL);
+static void (*originalSetLabelHidden)(UIView *, SEL, BOOL);
+static void (*originalIconMoveToWindow)(UIView *, SEL);
+static BOOL (*originalIsPageControlHidden)(UIView *, SEL);
+static void (*originalSetPageControlHidden)(UIView *, SEL, BOOL);
+static void (*originalSetDockAlpha)(UIView *, SEL, CGFloat);
+static void (*originalDockLayout)(UIView *, SEL);
+static void (*originalBadgeLayout)(UIView *, SEL);
+static void (*originalSetSearchHidden)(UIView *, SEL, BOOL);
+static BOOL (*originalPresentSpotlight)(id, SEL, NSUInteger, BOOL, id);
+static void (*originalCTALayout)(UIView *, SEL);
+
+static void respringRequested(__unused CFNotificationCenterRef center, __unused void *observer,
+    __unused CFNotificationName name, __unused const void *object, __unused CFDictionaryRef info) {
+    pid_t pid = 0;
+    const char *path = "/var/jb/usr/bin/sbreload";
+    char *const argv[] = {(char *)path, NULL};
+    posix_spawnattr_t attr;
+    if (posix_spawnattr_init(&attr) == 0) {
+        posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+        posix_spawn(&pid, path, NULL, &attr, argv, environ);
+        posix_spawnattr_destroy(&attr);
+    } else {
+        posix_spawn(&pid, path, NULL, NULL, argv, environ);
+    }
+}
+
+static void hookedSetSearchHidden(UIView *self, SEL sel, BOOL hidden) {
+    [trackedRootFolderViews addObject:self];
+    [savedSearchHidden setObject:@(hidden) forKey:self];
+    originalSetSearchHidden(self, sel, disableSpotlight ? YES : hidden);
+}
+
+static BOOL hookedPresentSpotlight(id self, SEL sel, NSUInteger source, BOOL animated, id completion) {
+    if (disableSpotlight) return NO;
+    return originalPresentSpotlight(self, sel, source, animated, completion);
+}
+
+static void hookedCTALayout(UIView *self, SEL sel) {
+    originalCTALayout(self, sel);
+    [callToActionViews addObject:self];
+    if (!hideUnlockPrompt) return;
+    if (![savedCallToActionHidden objectForKey:self]) [savedCallToActionHidden setObject:@(self.hidden) forKey:self];
+    if (!self.hidden) self.hidden = YES;
+}
+
+static BOOL hookedShouldShowLabel(UIView *self, SEL sel) {
+    [trackedIconViews addObject:self];
+    return hideAppLabels ? NO : originalShouldShowLabel(self, sel);
+}
+
+static void hookedSetLabelHidden(UIView *self, SEL sel, BOOL hidden) {
+    [trackedIconViews addObject:self];
+    [savedLabelHidden setObject:@(hidden) forKey:self];
+    originalSetLabelHidden(self, sel, hideAppLabels ? YES : hidden);
+}
+
+static void hookedIconMoveToWindow(UIView *self, SEL sel) {
+    originalIconMoveToWindow(self, sel);
+    [trackedIconViews addObject:self];
+    if (hideAppLabels && originalSetLabelHidden) {
+        originalSetLabelHidden(self, @selector(setLabelHidden:), YES);
+    }
+}
+
+static BOOL hookedIsPageControlHidden(UIView *self, SEL sel) {
+    [trackedFolderViews addObject:self];
+    return hidePageDots ? YES : originalIsPageControlHidden(self, sel);
+}
+
+static void hookedSetPageControlHidden(UIView *self, SEL sel, BOOL hidden) {
+    [trackedFolderViews addObject:self];
+    [savedPageControlHidden setObject:@(hidden) forKey:self];
+    originalSetPageControlHidden(self, sel, hidePageDots ? YES : hidden);
+}
+
+static void setDockSubviewsHidden(UIView *dock, BOOL hidden) {
+    for (NSString *ivarName in @[@"_backgroundView", @"_backgroundImageView"]) {
+        Ivar iv = class_getInstanceVariable(dock.class, ivarName.UTF8String);
+        id bg = iv ? object_getIvar(dock, iv) : nil;
+        if ([bg isKindOfClass:UIView.class] && ((UIView *)bg).hidden != hidden) {
+            ((UIView *)bg).hidden = hidden;
+        }
+    }
+}
+
+static void applyDockBg(UIView *dock) {
+    if (!dock) return;
+    [dockViews addObject:dock];
+    if (!hideDockBg) return;
+    if (originalSetDockAlpha) originalSetDockAlpha(dock, @selector(setBackgroundAlpha:), 0.0);
+    setDockSubviewsHidden(dock, YES);
+}
+
+static void hookedSetDockAlpha(UIView *self, SEL sel, CGFloat alpha) {
+    [dockViews addObject:self];
+    [savedDockAlpha setObject:@(alpha) forKey:self];
+    originalSetDockAlpha(self, sel, hideDockBg ? 0.0 : alpha);
+}
+
+static void hookedDockLayout(UIView *self, SEL sel) {
+    originalDockLayout(self, sel);
+    applyDockBg(self);
+}
+
+static void hookedBadgeLayout(UIView *self, SEL sel) {
+    originalBadgeLayout(self, sel);
+    [badgeViews addObject:self];
+    if (hideBadges) {
+        if (![savedBadgeHidden objectForKey:self]) [savedBadgeHidden setObject:@(self.hidden) forKey:self];
+        if (!self.hidden) self.hidden = YES;
+    }
+}
+
+static IMP replace(Class cls, SEL selector, IMP replacement) {
+    if (!cls) return NULL;
+    Method method = class_getInstanceMethod(cls, selector);
+    if (!method) return NULL;
+    IMP old = method_getImplementation(method);
+    return class_replaceMethod(cls, selector, replacement, method_getTypeEncoding(method)) ?: old;
+}
+
+void I20InstallExtras(void) {
+    dimmingViews = [NSMapTable weakToStrongObjectsMapTable];
+    notifications = [NSHashTable weakObjectsHashTable];
+    notifContentViews = [NSHashTable weakObjectsHashTable];
+    notifListControllers = [NSHashTable weakObjectsHashTable];
+    savedMaterialState = [NSMapTable weakToStrongObjectsMapTable];
+    savedIconState = [NSMapTable weakToStrongObjectsMapTable];
+    savedBadgedCornerRadius = [NSMapTable weakToStrongObjectsMapTable];
+    savedBadgedState = [NSMapTable weakToStrongObjectsMapTable];
+    savedPrivacyText = [NSMapTable weakToStrongObjectsMapTable];
+    savedPrivacyAttr = [NSMapTable weakToStrongObjectsMapTable];
+    homeBarViews = [NSHashTable weakObjectsHashTable];
+    savedHomeBarAlpha = [NSMapTable weakToStrongObjectsMapTable];
+    folderViews = [NSHashTable weakObjectsHashTable];
+    savedFolderHidden = [NSMapTable weakToStrongObjectsMapTable];
+    savedFolderBgColors = [NSMapTable weakToStrongObjectsMapTable];
+    wakeRecognizers = [NSHashTable weakObjectsHashTable];
+    trackedIconViews = [NSHashTable weakObjectsHashTable];
+    savedLabelHidden = [NSMapTable weakToStrongObjectsMapTable];
+    trackedFolderViews = [NSHashTable weakObjectsHashTable];
+    savedPageControlHidden = [NSMapTable weakToStrongObjectsMapTable];
+    trackedRootFolderViews = [NSHashTable weakObjectsHashTable];
+    savedSearchHidden = [NSMapTable weakToStrongObjectsMapTable];
+    callToActionViews = [NSHashTable weakObjectsHashTable];
+    savedCallToActionHidden = [NSMapTable weakToStrongObjectsMapTable];
+    dockViews = [NSHashTable weakObjectsHashTable];
+    savedDockAlpha = [NSMapTable weakToStrongObjectsMapTable];
+    badgeViews = [NSHashTable weakObjectsHashTable];
+    savedBadgeHidden = [NSMapTable weakToStrongObjectsMapTable];
+    wakeTarget = [[I20WakeTarget alloc] init];
+
+    Class iconClass = NSClassFromString(@"SBIconView");
+    originalSetShortcuts = (void *)replace(iconClass, NSSelectorFromString(@"setApplicationShortcutItems:"), (IMP)setShortcuts);
+    originalActivate = (void *)replace(object_getClass(iconClass), NSSelectorFromString(@"activateShortcut:withBundleIdentifier:forIconView:"), (IMP)activateShortcut);
+    originalSection = (void *)replace(NSClassFromString(@"SBSApplicationShortcutItem"), NSSelectorFromString(@"sbh_shortcutSection"), (IMP)shortcutSection);
+    originalNotificationLayout = (void *)replace(NSClassFromString(@"NCNotificationShortLookViewController"),
+        @selector(viewDidLayoutSubviews), (IMP)layoutNotification);
+    originalContentLayout = (void *)replace(NSClassFromString(@"NCNotificationSeamlessContentView"),
+        @selector(layoutSubviews), (IMP)layoutNotifContent);
+    originalListViewDidLoad = (void *)replace(NSClassFromString(@"NCNotificationStructuredListViewController"),
+        @selector(viewDidLoad), (IMP)listViewDidLoad);
+    originalDispatcherPost = (void *)replace(NSClassFromString(@"NCNotificationDispatcher"),
+        NSSelectorFromString(@"postNotificationWithRequest:"), (IMP)hookedDispatcherPost);
+    originalBannerPost = (void *)replace(NSClassFromString(@"SBNotificationBannerDestination"),
+        NSSelectorFromString(@"postNotificationRequest:"), (IMP)hookedBannerPost);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, lockStateChanged,
+        CFSTR("com.apple.springboard.lockstate"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+
+    Class grabberClass = NSClassFromString(@"SBHomeGrabberView");
+    originalGrabberLayout = (void *)replace(grabberClass, @selector(layoutSubviews), (IMP)grabberLayout);
+    originalGrabberMove = (void *)replace(grabberClass, @selector(didMoveToWindow), (IMP)grabberMove);
+    originalGrabberSetAlpha = (void *)replace(grabberClass, @selector(setAlpha:), (IMP)grabberSetAlpha);
+
+    Class pillClass = NSClassFromString(@"MTLumaDodgePillView");
+    originalPillLayout = (void *)replace(pillClass, @selector(layoutSubviews), (IMP)pillLayout);
+    originalPillMove = (void *)replace(pillClass, @selector(didMoveToWindow), (IMP)pillMove);
+    originalPillSetAlpha = (void *)replace(pillClass, @selector(setAlpha:), (IMP)pillSetAlpha);
+
+    originalSetBackNav = (void *)replace(NSClassFromString(@"_UIStatusBarData"),
+        @selector(setBackNavigationEntry:), (IMP)hookedSetBackNav);
+    originalBreadcrumbTitle = (void *)replace(NSClassFromString(@"SBDeviceApplicationSceneStatusBarBreadcrumbProvider"),
+        NSSelectorFromString(@"breadcrumbTitle"), (IMP)hookedBreadcrumbTitle);
+
+    Class folderBgClass = NSClassFromString(@"SBFolderBackgroundView");
+    originalFolderBgLayout = (void *)replace(folderBgClass, @selector(layoutSubviews), (IMP)folderBgLayout);
+    originalFolderBgMove = (void *)replace(folderBgClass, @selector(didMoveToWindow), (IMP)folderBgMove);
+
+    Class folderIconClass = NSClassFromString(@"SBFolderIconImageView");
+    originalFolderIconLayout = (void *)replace(folderIconClass, @selector(layoutSubviews), (IMP)folderIconLayout);
+    originalFolderIconMove = (void *)replace(folderIconClass, @selector(didMoveToWindow), (IMP)folderIconMove);
+
+    Class coverSheetClass = NSClassFromString(@"CSCoverSheetViewController") ?: NSClassFromString(@"SBDashBoardViewController");
+    originalCoverSheetDidLoad = (void *)replace(coverSheetClass, @selector(viewDidLoad), (IMP)coverSheetDidLoad);
+
+    Class appIconClass = NSClassFromString(@"SBApplicationIcon");
+    originalAppIconDisplayNameForLocation = (void *)replace(appIconClass, NSSelectorFromString(@"displayNameForLocation:"), (IMP)hookedIconNameForLoc);
+    originalAppIconDisplayName = (void *)replace(appIconClass, NSSelectorFromString(@"displayName"), (IMP)hookedIconName);
+
+    Class iconCtrlClass = NSClassFromString(@"SBIconController");
+    originalTodayAllowed = (void *)replace(iconCtrlClass, NSSelectorFromString(@"isTodayViewAllowed"), (IMP)hookedTodayAllowed);
+    originalAppLibSupported = (void *)replace(iconCtrlClass, NSSelectorFromString(@"isAppLibrarySupported"), (IMP)hookedAppLibSupported);
+    originalAppLibAllowed = (void *)replace(iconCtrlClass, NSSelectorFromString(@"isAppLibraryAllowed"), (IMP)hookedAppLibAllowed);
+    originalPresentToday = (void *)replace(NSClassFromString(@"SBHIconManager"), NSSelectorFromString(@"presentTodayOverlay"), (IMP)hookedPresentToday);
+
+    Class rootFolderClass = NSClassFromString(@"SBRootFolderView");
+    originalLeadingHidden = (void *)replace(rootFolderClass, NSSelectorFromString(@"isLeadingCustomViewPageHidden"), (IMP)hookedLeadingHidden);
+    originalSetLeadingHidden = (void *)replace(rootFolderClass, NSSelectorFromString(@"setLeadingCustomViewPageHidden:"), (IMP)hookedSetLeadingHidden);
+    originalLeadingCount = (void *)replace(rootFolderClass, NSSelectorFromString(@"_leadingCustomPageCount"), (IMP)hookedLeadingCount);
+    originalTrailingCount = (void *)replace(rootFolderClass, NSSelectorFromString(@"_trailingCustomPageCount"), (IMP)hookedTrailingCount);
+    originalTrailingIndicated = (void *)replace(rootFolderClass, NSSelectorFromString(@"_trailingCustomViewShouldBeIndicatedInPageControl"), (IMP)hookedTrailingIndicated);
+
+    originalShouldShowLabel = (void *)replace(iconClass, NSSelectorFromString(@"_shouldShowLabel"), (IMP)hookedShouldShowLabel);
+    originalSetLabelHidden = (void *)replace(iconClass, NSSelectorFromString(@"setLabelHidden:"), (IMP)hookedSetLabelHidden);
+    originalIconMoveToWindow = (void *)replace(iconClass, @selector(didMoveToWindow), (IMP)hookedIconMoveToWindow);
+
+    Class folderViewClass = NSClassFromString(@"SBFolderView");
+    originalIsPageControlHidden = (void *)replace(folderViewClass, NSSelectorFromString(@"isPageControlHidden"), (IMP)hookedIsPageControlHidden);
+    originalSetPageControlHidden = (void *)replace(folderViewClass, NSSelectorFromString(@"setPageControlHidden:"), (IMP)hookedSetPageControlHidden);
+
+    Class dockClass = NSClassFromString(@"SBDockView");
+    originalSetDockAlpha = (void *)replace(dockClass, NSSelectorFromString(@"setBackgroundAlpha:"), (IMP)hookedSetDockAlpha);
+    originalDockLayout = (void *)replace(dockClass, @selector(layoutSubviews), (IMP)hookedDockLayout);
+
+    originalBadgeLayout = (void *)replace(NSClassFromString(@"SBIconBadgeView"), @selector(layoutSubviews), (IMP)hookedBadgeLayout);
+    originalSetSearchHidden = (void *)replace(rootFolderClass, NSSelectorFromString(@"setSearchHidden:"), (IMP)hookedSetSearchHidden);
+    originalPresentSpotlight = (void *)replace(NSClassFromString(@"SBHIconManager"),
+        NSSelectorFromString(@"presentSpotlightFromSource:animated:completionHandler:"), (IMP)hookedPresentSpotlight);
+    originalCTALayout = (void *)replace(NSClassFromString(@"SBUICallToActionLabel"), @selector(layoutSubviews), (IMP)hookedCTALayout);
+
+    void *services = dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_LAZY);
+    if (services) {
+        terminateApplication = (TerminateFn)dlsym(services, "SBSApplicationTerminationAssertionCreateWithError");
+        releaseTermination = (ReleaseTerminationFn)dlsym(services, "SBSApplicationTerminationAssertionInvalidate");
+        launchApplication = (LaunchAppFn)dlsym(services, "SBSLaunchApplicationWithIdentifier");
+    }
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, coldStartRequested,
+        CFSTR("com.meow.ios20ss.coldstart"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, respringRequested,
+        CFSTR("com.meow.ios20ss.respring"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+}
+
+void I20UpdateExtras(NSDictionary *preferences) {
+    BOOL newNoDim = [preferences[@"NoStackDimming"] boolValue];
+    if (noDimming && !newNoDim) {
+        for (UIView *overlay in dimmingViews.keyEnumerator.allObjects) {
+            overlay.hidden = [[dimmingViews objectForKey:overlay] boolValue];
+        }
+        [dimmingViews removeAllObjects];
+    }
+    if (newNoDim && !noDimming) {
+        for (UIView *view in notifications.allObjects) hideDimming(view);
+    }
+    noDimming = newNoDim;
+
+    notifHideBlur = [preferences[@"NotifHideBlur"] boolValue];
+    notifHideIcon = [preferences[@"NotifHideIcon"] boolValue];
+    notifCircleIcon = [preferences[@"NotifCircleIcon"] boolValue];
+    id radiusVal = preferences[@"NotifIconRadius"];
+    double rawRadius = [radiusVal respondsToSelector:@selector(doubleValue)] ? [radiusVal doubleValue] : -1.0;
+    notifIconRadius = (isfinite(rawRadius) && rawRadius >= 0.0) ? fmin(24.0, rawRadius) : -1.0;
+    id autoHideVal = preferences[@"NotifAutoHideSeconds"];
+    double rawHide = [autoHideVal respondsToSelector:@selector(doubleValue)] ? [autoHideVal doubleValue] : 0.0;
+    notifAutoHideSeconds = (isfinite(rawHide) && rawHide > 0.0) ? fmin(30.0, fmax(1.0, rawHide)) : 0.0;
+    notifAutoClearRead = [preferences[@"NotifAutoClearRead"] boolValue];
+    notifHideTextLocked = [preferences[@"NotifHideTextLocked"] boolValue];
+    id overridesObj = preferences[@"AppOverrides"];
+    notifAppOverrides = [overridesObj isKindOfClass:NSDictionary.class] ? overridesObj : @{};
+    for (UIView *view in notifications.allObjects) {
+        applyNotifBlur(view);
+    }
+    for (UIView *content in notifContentViews.allObjects) {
+        applyNotifContent(content);
+    }
+
+    BOOL newHideHome = [preferences[@"HideHomeBar"] boolValue];
+    if (hideHomeBar && !newHideHome) {
+        hideHomeBar = NO;
+        for (UIView *view in savedHomeBarAlpha.keyEnumerator.allObjects) {
+            view.alpha = [[savedHomeBarAlpha objectForKey:view] doubleValue];
+        }
+        [savedHomeBarAlpha removeAllObjects];
+    } else if (newHideHome && !hideHomeBar) {
+        hideHomeBar = YES;
+        for (UIView *view in homeBarViews.allObjects) {
+            if (![savedHomeBarAlpha objectForKey:view] && view.alpha > 0.01) {
+                [savedHomeBarAlpha setObject:@(view.alpha) forKey:view];
+            }
+            view.alpha = 0.0;
+        }
+    } else {
+        hideHomeBar = newHideHome;
+    }
+
+    hideBreadcrumbs = [preferences[@"HideBreadcrumbs"] boolValue];
+
+    BOOL newFolders = [preferences[@"TransparentFolders"] boolValue];
+    if (transparentFolders && !newFolders) {
+        transparentFolders = NO;
+        for (UIView *view in savedFolderHidden.keyEnumerator.allObjects) {
+            view.hidden = [[savedFolderHidden objectForKey:view] boolValue];
+        }
+        [savedFolderHidden removeAllObjects];
+        for (UIView *view in savedFolderBgColors.keyEnumerator.allObjects) {
+            id orig = [savedFolderBgColors objectForKey:view];
+            view.backgroundColor = orig == NSNull.null ? nil : orig;
+        }
+        [savedFolderBgColors removeAllObjects];
+    } else if (newFolders && !transparentFolders) {
+        transparentFolders = YES;
+        for (UIView *view in folderViews.allObjects) applyFolderTransparency(view);
+    } else {
+        transparentFolders = newFolders;
+    }
+
+    doubleTapWake = [preferences[@"DoubleTapToWake"] boolValue];
+    for (UITapGestureRecognizer *tap in wakeRecognizers.allObjects) {
+        tap.enabled = doubleTapWake;
+    }
+
+    disableTodayView = [preferences[@"DisableTodayView"] boolValue];
+    disableAppLibrary = [preferences[@"DisableAppLibrary"] boolValue];
+
+    BOOL newHideLabels = [preferences[@"HideAppLabels"] boolValue];
+    if (newHideLabels != hideAppLabels) {
+        hideAppLabels = newHideLabels;
+        if (originalSetLabelHidden) {
+            for (UIView *iconView in trackedIconViews.allObjects) {
+                BOOL target = hideAppLabels ? YES : [[savedLabelHidden objectForKey:iconView] boolValue];
+                originalSetLabelHidden(iconView, @selector(setLabelHidden:), target);
+                if ([iconView respondsToSelector:@selector(_updateLabel)]) [iconView _updateLabel];
+            }
+        }
+    }
+
+    BOOL newHideDots = [preferences[@"HidePageDots"] boolValue];
+    if (newHideDots != hidePageDots) {
+        hidePageDots = newHideDots;
+        if (originalSetPageControlHidden) {
+            for (UIView *fv in trackedFolderViews.allObjects) {
+                BOOL target = hidePageDots ? YES : [[savedPageControlHidden objectForKey:fv] boolValue];
+                originalSetPageControlHidden(fv, @selector(setPageControlHidden:), target);
+            }
+        }
+    }
+
+    BOOL newHideDock = [preferences[@"HideDockBackground"] boolValue];
+    if (newHideDock != hideDockBg) {
+        hideDockBg = newHideDock;
+        for (UIView *dock in dockViews.allObjects) {
+            if (hideDockBg) {
+                applyDockBg(dock);
+            } else {
+                NSNumber *orig = [savedDockAlpha objectForKey:dock];
+                if (originalSetDockAlpha) originalSetDockAlpha(dock, @selector(setBackgroundAlpha:), orig ? orig.doubleValue : 1.0);
+                setDockSubviewsHidden(dock, NO);
+            }
+        }
+    }
+
+    BOOL newDisableSpotlight = [preferences[@"DisableSpotlight"] boolValue];
+    if (newDisableSpotlight != disableSpotlight) {
+        disableSpotlight = newDisableSpotlight;
+        if (originalSetSearchHidden) {
+            for (UIView *rv in trackedRootFolderViews.allObjects) {
+                BOOL target = disableSpotlight ? YES : [[savedSearchHidden objectForKey:rv] boolValue];
+                originalSetSearchHidden(rv, @selector(setSearchHidden:), target);
+            }
+        }
+    }
+
+    BOOL newHideUnlockPrompt = [preferences[@"HideUnlockPrompt"] boolValue];
+    if (newHideUnlockPrompt != hideUnlockPrompt) {
+        hideUnlockPrompt = newHideUnlockPrompt;
+        for (UIView *cta in callToActionViews.allObjects) {
+            if (hideUnlockPrompt) {
+                if (![savedCallToActionHidden objectForKey:cta]) [savedCallToActionHidden setObject:@(cta.hidden) forKey:cta];
+                cta.hidden = YES;
+            } else {
+                NSNumber *orig = [savedCallToActionHidden objectForKey:cta];
+                cta.hidden = orig ? orig.boolValue : NO;
+            }
+        }
+        if (!hideUnlockPrompt) [savedCallToActionHidden removeAllObjects];
+    }
+
+    BOOL newHideBadges = [preferences[@"HideBadges"] boolValue];
+    if (newHideBadges != hideBadges) {
+        hideBadges = newHideBadges;
+        for (UIView *badge in badgeViews.allObjects) {
+            if (hideBadges) {
+                if (![savedBadgeHidden objectForKey:badge]) [savedBadgeHidden setObject:@(badge.hidden) forKey:badge];
+                badge.hidden = YES;
+            } else {
+                NSNumber *orig = [savedBadgeHidden objectForKey:badge];
+                badge.hidden = orig ? orig.boolValue : NO;
+            }
+        }
+        if (!hideBadges) [savedBadgeHidden removeAllObjects];
+    }
+
+    id namesObj = preferences[@"AppNames"];
+    NSDictionary *newNames = [namesObj isKindOfClass:NSDictionary.class] ? namesObj : @{};
+    if (![newNames isEqualToDictionary:appNames ?: @{}]) {
+        appNames = [newNames copy];
+        for (UIView *iconView in trackedIconViews.allObjects) {
+            if ([iconView respondsToSelector:@selector(_updateLabel)]) [iconView _updateLabel];
+        }
+    }
+
+    appActions = originalActivate && [preferences[@"AppActionsEnabled"] boolValue];
+}

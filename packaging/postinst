@@ -1,0 +1,44 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    OLD_FONTS=/var/jb/Library/StatusNetFonts
+    OLD_SUPPORT="/var/mobile/Library/Application Support/StatusNet"
+    OLD_PREFS=/var/mobile/Library/Preferences/com.meow.statusnet.plist
+    FONTS=/var/jb/Library/iOs20sSFonts
+    SUPPORT="/var/mobile/Library/Application Support/iOs20sS"
+    PREFS=/var/mobile/Library/Preferences/com.meow.ios20ss.plist
+
+    /var/jb/usr/bin/install -d -o mobile -g mobile -m 755 "$FONTS"
+    /var/jb/usr/bin/install -d -o mobile -g mobile -m 755 "$SUPPORT"
+
+    # Carry settings over from the old StatusNet package (0.6.1 and earlier).
+    if [ -s "$OLD_PREFS" ] && [ ! -s "$PREFS" ]; then
+        cp -p "$OLD_PREFS" "$PREFS"
+        chown mobile:mobile "$PREFS"
+    fi
+    if [ -d "$OLD_SUPPORT" ]; then
+        for file in "$OLD_SUPPORT"/*.plist; do
+            [ -f "$file" ] || continue
+            name=${file##*/}
+            if [ ! -e "$SUPPORT/$name" ]; then
+                cp -p "$file" "$SUPPORT/$name"
+                chown mobile:mobile "$SUPPORT/$name"
+            fi
+        done
+        rm -rf "$OLD_SUPPORT"
+    fi
+    if [ -s "$OLD_FONTS/font.plist" ] && [ ! -s "$FONTS/font.plist" ]; then
+        cp -p "$OLD_FONTS/font.plist" "$FONTS/font.plist"
+        chown mobile:mobile "$FONTS/font.plist"
+    fi
+    rm -rf "$OLD_FONTS"
+    rm -f "$OLD_PREFS"
+
+    if [ ! -s "$FONTS/font.plist" ] && [ -s "$SUPPORT/font-backup.plist" ]; then
+        cp -p "$SUPPORT/font-backup.plist" "$FONTS/font.plist"
+        chown mobile:mobile "$FONTS/font.plist"
+    fi
+
+    /var/jb/usr/bin/uicache -p /var/jb/Applications/iOs20sS.app
+fi
