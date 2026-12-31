@@ -31,6 +31,7 @@ static inline id I20Default(NSString *key) {
     if ([key hasSuffix:@"Color"] || [key hasSuffix:@"Text"]) return @"";
     if ([key isEqualToString:@"DuoHideNative"] || [key isEqualToString:@"DuoChargingPulse"]) return @1;
     if ([key isEqualToString:@"NotifIconRadius"]) return @-1;
+    if ([key isEqualToString:@"RGBSpeed"]) return @0.12;
     return @0;
 }
 

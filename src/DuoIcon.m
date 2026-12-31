@@ -12,6 +12,8 @@ static NSString *const DuoPulseKey = @"com.meow.ios20ss.duo-pulse";
 @property(nonatomic) UILabel *percentLabel;
 @property(nonatomic) I20DuoConnection currentConnection;
 @property(nonatomic) CGFloat currentScale;
+@property(nonatomic) CGFloat lastCircleHeight;
+@property(nonatomic) CGFloat lastFontScale;
 @property(nonatomic) BOOL currentShowPercent;
 @property(nonatomic) BOOL currentVpnActive;
 @property(nonatomic) BOOL currentPulse;
@@ -126,21 +128,32 @@ static NSString *const DuoPulseKey = @"com.meow.ios20ss.duo-pulse";
     CGPoint ringCenter = CGPointMake(diameter / 2.0, self.bounds.size.height / 2.0);
     if (ringCenter.y <= 0) ringCenter.y = diameter / 2.0;
 
-    UIBezierPath *circle = [UIBezierPath bezierPathWithArcCenter:ringCenter
-                                                          radius:radius
-                                                      startAngle:-M_PI_2
-                                                        endAngle:M_PI_2 * 3.0
-                                                       clockwise:YES];
-    _trackLayer.path = circle.CGPath;
-    _trackLayer.lineWidth = lineWidth;
+    BOOL geomChanged = (_currentScale != s || _lastCircleHeight != ringCenter.y || !_trackLayer.path);
+    if (geomChanged) {
+        UIBezierPath *circle = [UIBezierPath bezierPathWithArcCenter:ringCenter
+                                                              radius:radius
+                                                          startAngle:-M_PI_2
+                                                            endAngle:M_PI_2 * 3.0
+                                                           clockwise:YES];
+        _trackLayer.path = circle.CGPath;
+        _trackLayer.lineWidth = lineWidth;
+        _ringLayer.path = circle.CGPath;
+        _ringLayer.lineWidth = lineWidth;
 
-    _ringLayer.path = circle.CGPath;
-    _ringLayer.lineWidth = lineWidth;
+        CGFloat dotSize = 3.4 * s;
+        UIBezierPath *dotPath = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(diameter - dotSize * 0.85,
+                                                                                  ringCenter.y + diameter / 2.0 - dotSize * 0.85,
+                                                                                  dotSize, dotSize)];
+        _vpnDot.path = dotPath.CGPath;
+
+        CGFloat glyphSize = 7.6 * s;
+        _symbolView.frame = CGRectMake(ringCenter.x - glyphSize / 2.0, ringCenter.y - glyphSize / 2.0, glyphSize, glyphSize);
+        _lastCircleHeight = ringCenter.y;
+    }
+
     _ringLayer.strokeStart = 0.0;
     _ringLayer.strokeEnd = MAX(0.04, clamped);
 
-    CGFloat glyphSize = 7.6 * s;
-    _symbolView.frame = CGRectMake(ringCenter.x - glyphSize / 2.0, ringCenter.y - glyphSize / 2.0, glyphSize, glyphSize);
     if (_currentConnection != connection) {
         _currentConnection = connection;
         UIImage *img = [[UIImage systemImageNamed:[self symbolNameForConnection:connection]]
@@ -148,22 +161,22 @@ static NSString *const DuoPulseKey = @"com.meow.ios20ss.duo-pulse";
         _symbolView.image = img;
     }
 
-    CGFloat dotSize = 3.4 * s;
-    UIBezierPath *dotPath = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(diameter - dotSize * 0.85,
-                                                                              ringCenter.y + diameter / 2.0 - dotSize * 0.85,
-                                                                              dotSize, dotSize)];
-    _vpnDot.path = dotPath.CGPath;
-    _vpnDot.hidden = !vpnActive;
+    if (_vpnDot.hidden != !vpnActive) _vpnDot.hidden = !vpnActive;
     _currentVpnActive = vpnActive;
 
     _currentShowPercent = showPercent;
     _currentScale = s;
-    _percentLabel.hidden = !showPercent;
+    if (_percentLabel.hidden != !showPercent) _percentLabel.hidden = !showPercent;
     if (showPercent) {
         int pct = (int)llround(clamped * 100.0);
-        _percentLabel.text = [NSString stringWithFormat:@"%d", pct];
-        _percentLabel.font = [UIFont monospacedDigitSystemFontOfSize:9.5 * s weight:UIFontWeightSemibold];
-        _percentLabel.frame = CGRectMake(diameter + 2.5 * s, 0, MAX(18.0 * s, self.bounds.size.width - diameter), self.bounds.size.height);
+        NSString *pctText = [NSString stringWithFormat:@"%d", pct];
+        if (![_percentLabel.text isEqualToString:pctText]) _percentLabel.text = pctText;
+        if (_lastFontScale != s) {
+            _lastFontScale = s;
+            _percentLabel.font = [UIFont monospacedDigitSystemFontOfSize:9.5 * s weight:UIFontWeightSemibold];
+        }
+        CGRect pf = CGRectMake(diameter + 2.5 * s, 0, MAX(18.0 * s, self.bounds.size.width - diameter), self.bounds.size.height);
+        if (!CGRectEqualToRect(_percentLabel.frame, pf)) _percentLabel.frame = pf;
     }
 
     UIColor *accent = overrideColor ?: [self semanticColorWithLevel:clamped charging:charging lowPower:lowPower fallback:systemColor];

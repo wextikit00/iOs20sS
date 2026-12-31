@@ -121,13 +121,28 @@ static NSString *canonicalPath(NSURL *url) {
     return [NSFileManager.defaultManager stringWithFileSystemRepresentation:resolved length:strlen(resolved)];
 }
 
+static Class folderBgClassCached;
+static Class folderIconClassCached;
+static Ivar ivarIconBg;
+static Ivar ivarFolderBlur;
+static Ivar ivarFolderBg;
+static Ivar ivarFolderVignette;
+static Ivar ivarDockBg;
+static Ivar ivarDockBgImage;
+static Ivar ivarNotifSecondary;
+static Ivar ivarNotifBadged;
+static Ivar ivarBadgedIconView;
+static Ivar ivarNotifPrimary;
+static Ivar ivarNotifFooter;
+
 static NSURL *privateContainer(id proxy) {
     if (![proxy respondsToSelector:@selector(dataContainerURL)]) return nil;
     NSURL *url = [proxy dataContainerURL];
     if (!url.isFileURL) return nil;
     NSString *path = canonicalPath(url);
     NSString *parent = path.stringByDeletingLastPathComponent;
-    if (![parent isEqualToString:appDataParent] || ![[NSUUID alloc] initWithUUIDString:path.lastPathComponent]) return nil;
+    NSString *leaf = path.lastPathComponent;
+    if (![parent isEqualToString:appDataParent] || leaf.length != 36 || ![[NSUUID alloc] initWithUUIDString:leaf]) return nil;
     struct stat status;
     if (lstat(path.fileSystemRepresentation, &status) || !S_ISDIR(status.st_mode)) return nil;
     return [NSURL fileURLWithPath:path isDirectory:YES];
@@ -525,14 +540,17 @@ static void (*originalSetShortcuts)(UIView *, SEL, NSArray *);
 static void (*originalActivate)(Class, SEL, SBSApplicationShortcutItem *, NSString *, UIView *);
 static NSUInteger (*originalSection)(SBSApplicationShortcutItem *, SEL);
 
+static Class shortcutItemClass;
+static SEL selBackgroundMaterial;
+static SEL selNotificationContentView;
+
 static void setShortcuts(UIView *view, SEL selector, NSArray *items) {
     [trackedIconViews addObject:view];
     if (appActions && [view respondsToSelector:@selector(icon)]) {
         id icon = [view icon];
         NSString *identifier = [icon respondsToSelector:@selector(applicationBundleID)] ? [icon applicationBundleID] : nil;
         id proxy = appProxy(identifier);
-        Class cls = NSClassFromString(@"SBSApplicationShortcutItem");
-        if (identifier.length && cls && deletable(proxy) && privateContainer(proxy)) {
+        if (identifier.length && shortcutItemClass && deletable(proxy) && privateContainer(proxy)) {
             NSMutableArray *actions = items ? [items mutableCopy] : [NSMutableArray array];
             for (SBSApplicationShortcutItem *item in actions) {
                 if ([[item type] isEqualToString:manageShortcut]) {
@@ -540,7 +558,7 @@ static void setShortcuts(UIView *view, SEL selector, NSArray *items) {
                     return;
                 }
             }
-            SBSApplicationShortcutItem *action = [[cls alloc] init];
+            SBSApplicationShortcutItem *action = [[shortcutItemClass alloc] init];
             [action setType:manageShortcut];
             [action setLocalizedTitle:@"iOs20sS · Storage"];
             [actions insertObject:action atIndex:0];
@@ -583,8 +601,11 @@ static id valueForKeyOrIvar(id obj, NSString *key) {
     if ([obj respondsToSelector:NSSelectorFromString(key)]) {
         return [obj valueForKey:key];
     }
-    Ivar ivar = class_getInstanceVariable([obj class], [[@"_" stringByAppendingString:key] UTF8String]);
-    if (!ivar) ivar = class_getInstanceVariable([obj class], key.UTF8String);
+    char ivarName[96];
+    ivarName[0] = '_';
+    if (![key getCString:ivarName + 1 maxLength:sizeof(ivarName) - 1 encoding:NSUTF8StringEncoding]) return nil;
+    Ivar ivar = class_getInstanceVariable([obj class], ivarName);
+    if (!ivar) ivar = class_getInstanceVariable([obj class], ivarName + 1);
     return ivar ? object_getIvar(obj, ivar) : nil;
 }
 
@@ -603,7 +624,9 @@ static void hideDimming(UIView *view) {
 }
 
 static void applyNotifBlur(UIView *view) {
-    id matObj = valueForKeyOrIvar(view, @"backgroundMaterialView");
+    id matObj = (selBackgroundMaterial && [view respondsToSelector:selBackgroundMaterial])
+        ? ((id (*)(id, SEL))objc_msgSend)(view, selBackgroundMaterial)
+        : valueForKeyOrIvar(view, @"backgroundMaterialView");
     if (![matObj isKindOfClass:UIView.class]) return;
     UIView *material = (UIView *)matObj;
     if (notifHideBlur) {
@@ -657,18 +680,25 @@ static void applyNotifIconShape(UIView *iconView) {
 }
 
 static BOOL isDeviceLocked(void) {
-    Class aggClass = NSClassFromString(@"SBLockStateAggregator");
+    static Class aggClass;
+    static SEL hasSel;
+    static Class mgrClass;
+    static SEL uiLockedSel;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        aggClass = NSClassFromString(@"SBLockStateAggregator");
+        hasSel = NSSelectorFromString(@"hasAnyLockState");
+        mgrClass = NSClassFromString(@"SBLockScreenManager");
+        uiLockedSel = NSSelectorFromString(@"isUILocked");
+    });
     if (aggClass && [aggClass respondsToSelector:@selector(sharedInstance)]) {
         id agg = ((id (*)(id, SEL))objc_msgSend)(aggClass, @selector(sharedInstance));
-        SEL hasSel = NSSelectorFromString(@"hasAnyLockState");
         if (agg && [agg respondsToSelector:hasSel]) {
             return ((BOOL (*)(id, SEL))objc_msgSend)(agg, hasSel);
         }
     }
-    Class mgrClass = NSClassFromString(@"SBLockScreenManager");
     if (mgrClass && [mgrClass respondsToSelector:@selector(sharedInstance)]) {
         id mgr = ((id (*)(id, SEL))objc_msgSend)(mgrClass, @selector(sharedInstance));
-        SEL uiLockedSel = NSSelectorFromString(@"isUILocked");
         if (mgr && [mgr respondsToSelector:uiLockedSel]) {
             return ((BOOL (*)(id, SEL))objc_msgSend)(mgr, uiLockedSel);
         }
@@ -676,10 +706,19 @@ static BOOL isDeviceLocked(void) {
     return NO;
 }
 
+static BOOL isDigitsOnly(NSString *part) {
+    if (!part.length || part.length > 2) return NO;
+    for (NSUInteger i = 0; i < part.length; i++) {
+        unichar c = [part characterAtIndex:i];
+        if (c < '0' || c > '9') return NO;
+    }
+    return YES;
+}
+
 static NSInteger minutesFromHHMM(NSString *str, NSInteger fallback) {
     if (![str isKindOfClass:NSString.class]) return fallback;
     NSArray<NSString *> *parts = [str componentsSeparatedByString:@":"];
-    if (parts.count != 2) return fallback;
+    if (parts.count != 2 || !isDigitsOnly(parts[0]) || !isDigitsOnly(parts[1])) return fallback;
     NSInteger h = parts[0].integerValue;
     NSInteger m = parts[1].integerValue;
     if (h < 0 || h > 23 || m < 0 || m > 59) return fallback;
@@ -694,42 +733,63 @@ static BOOL isNowInRange(NSInteger startMin, NSInteger endMin) {
     return nowMin >= startMin || nowMin < endMin;
 }
 
+static NSDictionary<NSString *, NSDictionary *> *parsedNotifRules;
+
+static void rebuildNotifRules(NSDictionary *overrides) {
+    if (![overrides isKindOfClass:NSDictionary.class] || overrides.count == 0) {
+        parsedNotifRules = @{};
+        return;
+    }
+    NSMutableDictionary<NSString *, NSDictionary *> *rules = [NSMutableDictionary dictionaryWithCapacity:overrides.count];
+    for (NSString *bid in overrides) {
+        NSDictionary *raw = overrides[bid];
+        if (![raw isKindOfClass:NSDictionary.class]) continue;
+        BOOL dnd = [raw[@"DNDEnabled"] boolValue];
+        BOOL quiet = [raw[@"QuietHoursEnabled"] boolValue];
+        if (!dnd && !quiet) continue;
+        NSMutableArray<NSString *> *needles = [NSMutableArray array];
+        if (quiet && [raw[@"QuietThreadFilter"] isKindOfClass:NSString.class]) {
+            for (NSString *part in [raw[@"QuietThreadFilter"] componentsSeparatedByString:@","]) {
+                NSString *trimmed = [part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+                if (trimmed.length) [needles addObject:trimmed];
+            }
+        }
+        rules[bid] = @{
+            @"dnd": @(dnd),
+            @"quiet": @(quiet),
+            @"start": @(minutesFromHHMM(raw[@"QuietStart"], 23 * 60)),
+            @"end": @(minutesFromHHMM(raw[@"QuietEnd"], 8 * 60)),
+            @"needles": needles
+        };
+    }
+    parsedNotifRules = rules;
+}
+
 static BOOL shouldSuppressNotification(id request) {
-    if (!request || !notifAppOverrides.count) return NO;
+    if (!request || !parsedNotifRules.count) return NO;
     id section = valueForKeyOrIvar(request, @"sectionIdentifier");
     if (![section isKindOfClass:NSString.class] || ![section length]) return NO;
-    NSDictionary *override = notifAppOverrides[section];
-    if (![override isKindOfClass:NSDictionary.class]) return NO;
+    NSDictionary *rule = parsedNotifRules[section];
+    if (!rule) return NO;
+    if ([rule[@"dnd"] boolValue]) return YES;
+    if (![rule[@"quiet"] boolValue]) return NO;
+    if (!isNowInRange([rule[@"start"] integerValue], [rule[@"end"] integerValue])) return NO;
+    NSArray<NSString *> *needles = rule[@"needles"];
+    if (!needles.count) return YES;
 
-    if ([override[@"DNDEnabled"] boolValue]) return YES;
-
-    if ([override[@"QuietHoursEnabled"] boolValue]) {
-        NSInteger startMin = minutesFromHHMM(override[@"QuietStart"], 23 * 60);
-        NSInteger endMin = minutesFromHHMM(override[@"QuietEnd"], 8 * 60);
-        if (isNowInRange(startMin, endMin)) {
-            NSString *filterRaw = [override[@"QuietThreadFilter"] isKindOfClass:NSString.class]
-                ? [override[@"QuietThreadFilter"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
-                : @"";
-            if (!filterRaw.length) return YES;
-
-            id content = valueForKeyOrIvar(request, @"content");
-            NSMutableString *haystack = [NSMutableString string];
-            for (NSString *k in @[@"threadIdentifier"]) {
-                id v = valueForKeyOrIvar(request, k);
-                if ([v isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", v];
-            }
-            if (content) {
-                for (NSString *k in @[@"title", @"subtitle", @"message", @"header"]) {
-                    id v = valueForKeyOrIvar(content, k);
-                    if ([v isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", v];
-                }
-            }
-            for (NSString *part in [filterRaw componentsSeparatedByString:@","]) {
-                NSString *needle = [part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-                if (needle.length && [haystack rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                    return YES;
-                }
-            }
+    id content = valueForKeyOrIvar(request, @"content");
+    NSMutableString *haystack = [NSMutableString string];
+    id tid = valueForKeyOrIvar(request, @"threadIdentifier");
+    if ([tid isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", tid];
+    if (content) {
+        for (NSString *k in @[@"title", @"subtitle", @"message", @"header"]) {
+            id v = valueForKeyOrIvar(content, k);
+            if ([v isKindOfClass:NSString.class]) [haystack appendFormat:@"%@ ", v];
+        }
+    }
+    for (NSString *needle in needles) {
+        if ([haystack rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            return YES;
         }
     }
     return NO;
@@ -797,15 +857,15 @@ static void applyNotifContent(UIView *contentView) {
     [notifContentViews addObject:contentView];
 
     BOOL redact = notifHideTextLocked && isDeviceLocked();
-    id secondaryObj = valueForKeyOrIvar(contentView, @"secondaryTextElement");
+    id secondaryObj = ivarNotifSecondary ? object_getIvar(contentView, ivarNotifSecondary) : valueForKeyOrIvar(contentView, @"secondaryTextElement");
     if ([secondaryObj isKindOfClass:UIView.class]) {
         applyPrivacyToLabel((UIView *)secondaryObj, @"Unlock to view", redact);
     }
 
-    id badgedObj = valueForKeyOrIvar(contentView, @"badgedIconView");
+    id badgedObj = ivarNotifBadged ? object_getIvar(contentView, ivarNotifBadged) : valueForKeyOrIvar(contentView, @"badgedIconView");
     if (![badgedObj isKindOfClass:UIView.class]) return;
     UIView *badged = (UIView *)badgedObj;
-    id iconObj = valueForKeyOrIvar(badged, @"iconView");
+    id iconObj = ivarBadgedIconView ? object_getIvar(badged, ivarBadgedIconView) : valueForKeyOrIvar(badged, @"iconView");
     if ([iconObj isKindOfClass:UIView.class]) {
         UIView *iconView = (UIView *)iconObj;
         applyNotifIconShape(iconView);
@@ -821,8 +881,9 @@ static void applyNotifContent(UIView *contentView) {
         badged.hidden = YES;
         badged.alpha = 0.0;
         if (shift > 0) {
-            for (NSString *labelKey in @[@"primaryTextLabel", @"secondaryTextElement", @"footerTextLabel"]) {
-                id lblObj = valueForKeyOrIvar(contentView, labelKey);
+            Ivar labelIvars[3] = {ivarNotifPrimary, ivarNotifSecondary, ivarNotifFooter};
+            for (int i = 0; i < 3; i++) {
+                id lblObj = labelIvars[i] ? object_getIvar(contentView, labelIvars[i]) : nil;
                 if (![lblObj isKindOfClass:UIView.class]) continue;
                 UIView *lbl = (UIView *)lblObj;
                 CGRect f = lbl.frame;
@@ -884,7 +945,9 @@ static void layoutNotification(UIViewController *controller, SEL selector) {
     [notifications addObject:view];
     if (noDimming) hideDimming(view);
     applyNotifBlur(view);
-    id contentObj = valueForKeyOrIvar(view, @"notificationContentView");
+    id contentObj = (selNotificationContentView && [view respondsToSelector:selNotificationContentView])
+        ? ((id (*)(id, SEL))objc_msgSend)(view, selNotificationContentView)
+        : valueForKeyOrIvar(view, @"notificationContentView");
     if ([contentObj isKindOfClass:UIView.class]) {
         applyNotifContent((UIView *)contentObj);
     }
@@ -1039,28 +1102,29 @@ static void applyFolderTransparency(UIView *view) {
     [folderViews addObject:view];
     if (!transparentFolders) return;
 
-    NSString *clsName = NSStringFromClass(view.class);
-    if ([clsName containsString:@"FolderIconImageView"]) {
-        Ivar ivar = class_getInstanceVariable(view.class, "_backgroundView");
-        id bg = ivar ? object_getIvar(view, ivar) : nil;
+    if (folderIconClassCached && [view isKindOfClass:folderIconClassCached]) {
+        id bg = ivarIconBg ? object_getIvar(view, ivarIconBg) : nil;
         if ([bg isKindOfClass:UIView.class]) hideViewSaved((UIView *)bg);
         return;
     }
-    if ([clsName containsString:@"FolderBackgroundView"]) {
+    if (folderBgClassCached && [view isKindOfClass:folderBgClassCached]) {
         if (![savedFolderBgColors objectForKey:view]) {
             [savedFolderBgColors setObject:view.backgroundColor ?: (id)NSNull.null forKey:view];
         }
         if (![view.backgroundColor isEqual:UIColor.clearColor]) view.backgroundColor = UIColor.clearColor;
-        for (NSString *ivarName in @[@"_blurView", @"_backgroundView", @"_vignetteView"]) {
-            Ivar ivar = class_getInstanceVariable(view.class, ivarName.UTF8String);
-            id sub = ivar ? object_getIvar(view, ivar) : nil;
+        Ivar ivars[3] = {ivarFolderBlur, ivarFolderBg, ivarFolderVignette};
+        for (int i = 0; i < 3; i++) {
+            id sub = ivars[i] ? object_getIvar(view, ivars[i]) : nil;
             if ([sub isKindOfClass:UIView.class]) hideViewSaved((UIView *)sub);
         }
         for (UIView *sub in view.subviews) {
+            if ([sub isKindOfClass:UIVisualEffectView.class]) {
+                hideViewSaved(sub);
+                continue;
+            }
             NSString *subCls = NSStringFromClass(sub.class);
-            if ([sub isKindOfClass:UIVisualEffectView.class] ||
-                [subCls containsString:@"MaterialView"] ||
-                [subCls containsString:@"Backdrop"]) {
+            if ([subCls rangeOfString:@"MaterialView"].location != NSNotFound ||
+                [subCls rangeOfString:@"Backdrop"].location != NSNotFound) {
                 hideViewSaved(sub);
             }
         }
@@ -1220,9 +1284,9 @@ static void hookedSetPageControlHidden(UIView *self, SEL sel, BOOL hidden) {
 }
 
 static void setDockSubviewsHidden(UIView *dock, BOOL hidden) {
-    for (NSString *ivarName in @[@"_backgroundView", @"_backgroundImageView"]) {
-        Ivar iv = class_getInstanceVariable(dock.class, ivarName.UTF8String);
-        id bg = iv ? object_getIvar(dock, iv) : nil;
+    Ivar ivars[2] = {ivarDockBg, ivarDockBgImage};
+    for (int i = 0; i < 2; i++) {
+        id bg = ivars[i] ? object_getIvar(dock, ivars[i]) : nil;
         if ([bg isKindOfClass:UIView.class] && ((UIView *)bg).hidden != hidden) {
             ((UIView *)bg).hidden = hidden;
         }
@@ -1296,13 +1360,23 @@ void I20InstallExtras(void) {
     savedBadgeHidden = [NSMapTable weakToStrongObjectsMapTable];
     wakeTarget = [[I20WakeTarget alloc] init];
 
+    shortcutItemClass = NSClassFromString(@"SBSApplicationShortcutItem");
+    selBackgroundMaterial = NSSelectorFromString(@"backgroundMaterialView");
+    selNotificationContentView = NSSelectorFromString(@"notificationContentView");
     Class iconClass = NSClassFromString(@"SBIconView");
     originalSetShortcuts = (void *)replace(iconClass, NSSelectorFromString(@"setApplicationShortcutItems:"), (IMP)setShortcuts);
     originalActivate = (void *)replace(object_getClass(iconClass), NSSelectorFromString(@"activateShortcut:withBundleIdentifier:forIconView:"), (IMP)activateShortcut);
     originalSection = (void *)replace(NSClassFromString(@"SBSApplicationShortcutItem"), NSSelectorFromString(@"sbh_shortcutSection"), (IMP)shortcutSection);
     originalNotificationLayout = (void *)replace(NSClassFromString(@"NCNotificationShortLookViewController"),
         @selector(viewDidLayoutSubviews), (IMP)layoutNotification);
-    originalContentLayout = (void *)replace(NSClassFromString(@"NCNotificationSeamlessContentView"),
+    Class contentClass = NSClassFromString(@"NCNotificationSeamlessContentView");
+    ivarNotifSecondary = contentClass ? class_getInstanceVariable(contentClass, "_secondaryTextElement") : NULL;
+    ivarNotifBadged = contentClass ? class_getInstanceVariable(contentClass, "_badgedIconView") : NULL;
+    ivarNotifPrimary = contentClass ? class_getInstanceVariable(contentClass, "_primaryTextLabel") : NULL;
+    ivarNotifFooter = contentClass ? class_getInstanceVariable(contentClass, "_footerTextLabel") : NULL;
+    Class badgedClass = NSClassFromString(@"NCBadgedIconView");
+    ivarBadgedIconView = badgedClass ? class_getInstanceVariable(badgedClass, "_iconView") : NULL;
+    originalContentLayout = (void *)replace(contentClass,
         @selector(layoutSubviews), (IMP)layoutNotifContent);
     originalListViewDidLoad = (void *)replace(NSClassFromString(@"NCNotificationStructuredListViewController"),
         @selector(viewDidLoad), (IMP)listViewDidLoad);
@@ -1329,10 +1403,16 @@ void I20InstallExtras(void) {
         NSSelectorFromString(@"breadcrumbTitle"), (IMP)hookedBreadcrumbTitle);
 
     Class folderBgClass = NSClassFromString(@"SBFolderBackgroundView");
+    folderBgClassCached = folderBgClass;
+    ivarFolderBlur = folderBgClass ? class_getInstanceVariable(folderBgClass, "_blurView") : NULL;
+    ivarFolderBg = folderBgClass ? class_getInstanceVariable(folderBgClass, "_backgroundView") : NULL;
+    ivarFolderVignette = folderBgClass ? class_getInstanceVariable(folderBgClass, "_vignetteView") : NULL;
     originalFolderBgLayout = (void *)replace(folderBgClass, @selector(layoutSubviews), (IMP)folderBgLayout);
     originalFolderBgMove = (void *)replace(folderBgClass, @selector(didMoveToWindow), (IMP)folderBgMove);
 
     Class folderIconClass = NSClassFromString(@"SBFolderIconImageView");
+    folderIconClassCached = folderIconClass;
+    ivarIconBg = folderIconClass ? class_getInstanceVariable(folderIconClass, "_backgroundView") : NULL;
     originalFolderIconLayout = (void *)replace(folderIconClass, @selector(layoutSubviews), (IMP)folderIconLayout);
     originalFolderIconMove = (void *)replace(folderIconClass, @selector(didMoveToWindow), (IMP)folderIconMove);
 
@@ -1365,6 +1445,8 @@ void I20InstallExtras(void) {
     originalSetPageControlHidden = (void *)replace(folderViewClass, NSSelectorFromString(@"setPageControlHidden:"), (IMP)hookedSetPageControlHidden);
 
     Class dockClass = NSClassFromString(@"SBDockView");
+    ivarDockBg = dockClass ? class_getInstanceVariable(dockClass, "_backgroundView") : NULL;
+    ivarDockBgImage = dockClass ? class_getInstanceVariable(dockClass, "_backgroundImageView") : NULL;
     originalSetDockAlpha = (void *)replace(dockClass, NSSelectorFromString(@"setBackgroundAlpha:"), (IMP)hookedSetDockAlpha);
     originalDockLayout = (void *)replace(dockClass, @selector(layoutSubviews), (IMP)hookedDockLayout);
 
@@ -1399,24 +1481,36 @@ void I20UpdateExtras(NSDictionary *preferences) {
     }
     noDimming = newNoDim;
 
-    notifHideBlur = [preferences[@"NotifHideBlur"] boolValue];
-    notifHideIcon = [preferences[@"NotifHideIcon"] boolValue];
-    notifCircleIcon = [preferences[@"NotifCircleIcon"] boolValue];
+    BOOL newBlur = [preferences[@"NotifHideBlur"] boolValue];
+    BOOL newHideIcon = [preferences[@"NotifHideIcon"] boolValue];
+    BOOL newCircle = [preferences[@"NotifCircleIcon"] boolValue];
     id radiusVal = preferences[@"NotifIconRadius"];
     double rawRadius = [radiusVal respondsToSelector:@selector(doubleValue)] ? [radiusVal doubleValue] : -1.0;
-    notifIconRadius = (isfinite(rawRadius) && rawRadius >= 0.0) ? fmin(24.0, rawRadius) : -1.0;
+    CGFloat newRadius = (isfinite(rawRadius) && rawRadius >= 0.0) ? fmin(24.0, rawRadius) : -1.0;
     id autoHideVal = preferences[@"NotifAutoHideSeconds"];
     double rawHide = [autoHideVal respondsToSelector:@selector(doubleValue)] ? [autoHideVal doubleValue] : 0.0;
-    notifAutoHideSeconds = (isfinite(rawHide) && rawHide > 0.0) ? fmin(30.0, fmax(1.0, rawHide)) : 0.0;
-    notifAutoClearRead = [preferences[@"NotifAutoClearRead"] boolValue];
-    notifHideTextLocked = [preferences[@"NotifHideTextLocked"] boolValue];
+    double newAutoHide = (isfinite(rawHide) && rawHide > 0.0) ? fmin(30.0, fmax(1.0, rawHide)) : 0.0;
+    BOOL newAutoClear = [preferences[@"NotifAutoClearRead"] boolValue];
+    BOOL newHideLocked = [preferences[@"NotifHideTextLocked"] boolValue];
+    BOOL blurChanged = (newBlur != notifHideBlur);
+    BOOL contentChanged = (newHideIcon != notifHideIcon) || (newCircle != notifCircleIcon) ||
+        (newRadius != notifIconRadius) || (newHideLocked != notifHideTextLocked);
+
+    notifHideBlur = newBlur;
+    notifHideIcon = newHideIcon;
+    notifCircleIcon = newCircle;
+    notifIconRadius = newRadius;
+    notifAutoHideSeconds = newAutoHide;
+    notifAutoClearRead = newAutoClear;
+    notifHideTextLocked = newHideLocked;
     id overridesObj = preferences[@"AppOverrides"];
     notifAppOverrides = [overridesObj isKindOfClass:NSDictionary.class] ? overridesObj : @{};
-    for (UIView *view in notifications.allObjects) {
-        applyNotifBlur(view);
+    rebuildNotifRules(notifAppOverrides);
+    if (blurChanged) {
+        for (UIView *view in notifications.allObjects) applyNotifBlur(view);
     }
-    for (UIView *content in notifContentViews.allObjects) {
-        applyNotifContent(content);
+    if (contentChanged) {
+        for (UIView *content in notifContentViews.allObjects) applyNotifContent(content);
     }
 
     BOOL newHideHome = [preferences[@"HideHomeBar"] boolValue];

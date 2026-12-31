@@ -4,6 +4,7 @@ private struct InfoRow {
     let title: String
     let value: String
     var copyable: Bool = true
+    var isBundlePath: Bool = false
 }
 
 private struct InfoSection {
@@ -22,7 +23,7 @@ final class MoreInfoController: UITableViewController {
         self.targetBundleID = bundleID
         self.targetDisplayName = displayName
         super.init(style: .insetGrouped)
-        title = bundleID == nil ? "Info" : (displayName ?? "App Info")
+        title = bundleID == nil ? L10n.tr("tab.info") : (displayName ?? L10n.tr("info.app_fallback"))
     }
 
     @available(*, unavailable)
@@ -38,6 +39,7 @@ final class MoreInfoController: UITableViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        guard targetBundleID == nil else { return }
         buildSections()
         tableView.reloadData()
     }
@@ -55,18 +57,18 @@ final class MoreInfoController: UITableViewController {
         let days = total / 86400
         let hours = (total % 86400) / 3600
         let mins = (total % 3600) / 60
-        if days > 0 { return "\(days)d \(hours)h \(mins)m" }
-        if hours > 0 { return "\(hours)h \(mins)m" }
-        return "\(mins)m"
+        if days > 0 { return L10n.fmt("info.uptime_dhm", days, hours, mins) }
+        if hours > 0 { return L10n.fmt("info.uptime_hm", hours, mins) }
+        return L10n.fmt("info.uptime_m", mins)
     }
 
     private func thermalLabel(_ state: ProcessInfo.ThermalState) -> String {
         switch state {
-        case .nominal: return "Nominal"
-        case .fair: return "Fair"
-        case .serious: return "Serious"
-        case .critical: return "Critical"
-        @unknown default: return "Unknown"
+        case .nominal: return L10n.tr("info.thermal.nominal")
+        case .fair: return L10n.tr("info.thermal.fair")
+        case .serious: return L10n.tr("info.thermal.serious")
+        case .critical: return L10n.tr("info.thermal.critical")
+        @unknown default: return L10n.tr("common.unknown")
         }
     }
 
@@ -99,63 +101,74 @@ final class MoreInfoController: UITableViewController {
         return Array(Set(list)).sorted()
     }
 
+    private func nonEmpty(_ value: Any?) -> String? {
+        guard let str = value as? String else { return nil }
+        let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private func buildSections() {
         let (info, bundlePath) = loadInfo()
-        let bundleID = (info["CFBundleIdentifier"] as? String) ?? targetBundleID ?? "Unknown"
-        let version = (info["CFBundleShortVersionString"] as? String) ?? "—"
-        let build = (info["CFBundleVersion"] as? String) ?? "—"
-        let minOS = (info["MinimumOSVersion"] as? String) ?? "—"
-        let sdkName = (info["DTSDKName"] as? String) ?? "—"
-        let sdkBuild = (info["DTSDKBuild"] as? String) ?? "—"
-        let platformBuild = (info["DTPlatformBuild"] as? String) ?? "—"
-        let executable = (info["CFBundleExecutable"] as? String) ?? "—"
+        var appRows: [InfoRow] = []
+        if let bundleID = nonEmpty(info["CFBundleIdentifier"]) ?? targetBundleID {
+            appRows.append(InfoRow(title: L10n.tr("info.bundle_id"), value: bundleID))
+        }
+        let pairs: [(String, String)] = [
+            ("info.version", "CFBundleShortVersionString"),
+            ("info.build", "CFBundleVersion"),
+            ("info.min_ios", "MinimumOSVersion"),
+            ("info.platform_name", "DTPlatformName"),
+            ("info.sdk_name", "DTSDKName"),
+            ("info.sdk_build", "DTSDKBuild"),
+            ("info.platform_build", "DTPlatformBuild"),
+            ("info.executable", "CFBundleExecutable")
+        ]
+        for (labelKey, plistKey) in pairs {
+            if let value = nonEmpty(info[plistKey]) {
+                appRows.append(InfoRow(title: L10n.tr(labelKey), value: value))
+            }
+        }
+        appRows.append(InfoRow(title: L10n.tr("info.arch"), value: "arm64"))
+        if let path = bundlePath, !path.isEmpty {
+            appRows.append(InfoRow(title: L10n.tr("info.bundle_path"), value: path, isBundlePath: true))
+        }
 
         var result: [InfoSection] = [
             InfoSection(
-                title: "App",
-                footer: "Tap any row to copy its value.",
-                rows: [
-                    InfoRow(title: "Bundle ID", value: bundleID),
-                    InfoRow(title: "Version", value: version),
-                    InfoRow(title: "Build", value: build),
-                    InfoRow(title: "Minimum iOS", value: minOS),
-                    InfoRow(title: "SDK Name", value: sdkName),
-                    InfoRow(title: "SDK Build", value: sdkBuild),
-                    InfoRow(title: "Platform Build", value: platformBuild),
-                    InfoRow(title: "Executable", value: executable),
-                    InfoRow(title: "Architecture", value: "arm64")
-                ] + (bundlePath.map { [InfoRow(title: "Bundle Path", value: $0)] } ?? [])
+                title: L10n.tr("info.sec.app"),
+                footer: L10n.tr("info.footer.copy"),
+                rows: appRows
             )
         ]
 
         let schemes = urlSchemes(in: info)
         result.append(InfoSection(
-            title: "URL Schemes (\(schemes.count))",
+            title: L10n.fmt("info.url_schemes", schemes.count),
             footer: nil,
             rows: schemes.isEmpty
-                ? [InfoRow(title: "None", value: "—", copyable: false)]
+                ? [InfoRow(title: L10n.tr("common.none"), value: "", copyable: false)]
                 : schemes.map { InfoRow(title: $0, value: "\($0)://") }
         ))
 
         let queries = querySchemes(in: info)
         result.append(InfoSection(
-            title: "Query Schemes (\(queries.count))",
+            title: L10n.fmt("info.query_schemes", queries.count),
             footer: nil,
             rows: queries.isEmpty
-                ? [InfoRow(title: "None", value: "—", copyable: false)]
+                ? [InfoRow(title: L10n.tr("common.none"), value: "", copyable: false)]
                 : queries.map { InfoRow(title: $0, value: "\($0)://") }
         ))
 
         if targetBundleID == nil {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let batteryPct = UIDevice.current.batteryLevel >= 0
-                ? "\(Int((UIDevice.current.batteryLevel * 100).rounded()))%" : "Unknown"
+                ? "\(Int((UIDevice.current.batteryLevel * 100).rounded()))%" : L10n.tr("common.unknown")
             let batteryState: String
             switch UIDevice.current.batteryState {
-            case .charging: batteryState = "Charging"
-            case .full: batteryState = "Full"
-            case .unplugged: batteryState = "Unplugged"
-            default: batteryState = "Unknown"
+            case .charging: batteryState = L10n.tr("info.battery.charging")
+            case .full: batteryState = L10n.tr("info.battery.full")
+            case .unplugged: batteryState = L10n.tr("info.battery.unplugged")
+            default: batteryState = L10n.tr("common.unknown")
             }
 
             let store = SettingsStore()
@@ -165,21 +178,21 @@ final class MoreInfoController: UITableViewController {
             let jbPresent = FileManager.default.fileExists(atPath: "/var/jb")
 
             result.append(InfoSection(
-                title: "Device",
+                title: L10n.tr("info.sec.device"),
                 footer: nil,
                 rows: [
-                    InfoRow(title: "Device", value: hardwareModel()),
-                    InfoRow(title: "iOS Version", value: UIDevice.current.systemVersion),
-                    InfoRow(title: "Uptime", value: uptimeString(ProcessInfo.processInfo.systemUptime)),
-                    InfoRow(title: "Thermal State", value: thermalLabel(ProcessInfo.processInfo.thermalState)),
-                    InfoRow(title: "Low Power Mode", value: ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off"),
-                    InfoRow(title: "Battery", value: "\(batteryPct) · \(batteryState)"),
-                    InfoRow(title: "Jailbreak Root", value: jbPresent ? "/var/jb (Active)" : "Not found"),
-                    InfoRow(title: "iOs20sS Master", value: store.bool("Enabled") ? "Enabled" : "Disabled"),
-                    InfoRow(title: "Per-App Overrides", value: "\(overrideCount)"),
-                    InfoRow(title: "Renamed Icons", value: "\(renamedCount)"),
-                    InfoRow(title: "Active Font", value: fontStore.selectedTitle),
-                    InfoRow(title: "Modules", value: "iOs20sS · Fonts · Alarm")
+                    InfoRow(title: L10n.tr("info.device"), value: hardwareModel()),
+                    InfoRow(title: L10n.tr("info.ios_version"), value: UIDevice.current.systemVersion),
+                    InfoRow(title: L10n.tr("info.uptime"), value: uptimeString(ProcessInfo.processInfo.systemUptime)),
+                    InfoRow(title: L10n.tr("info.thermal"), value: thermalLabel(ProcessInfo.processInfo.thermalState)),
+                    InfoRow(title: L10n.tr("info.low_power"), value: ProcessInfo.processInfo.isLowPowerModeEnabled ? L10n.tr("common.on") : L10n.tr("common.off")),
+                    InfoRow(title: L10n.tr("info.battery"), value: "\(batteryPct) · \(batteryState)"),
+                    InfoRow(title: L10n.tr("info.jb_root"), value: jbPresent ? L10n.tr("info.jb_active") : L10n.tr("info.jb_missing")),
+                    InfoRow(title: L10n.tr("info.master"), value: store.bool("Enabled") ? L10n.tr("common.enabled") : L10n.tr("common.disabled")),
+                    InfoRow(title: L10n.tr("info.overrides"), value: "\(overrideCount)"),
+                    InfoRow(title: L10n.tr("info.renamed_icons"), value: "\(renamedCount)"),
+                    InfoRow(title: L10n.tr("info.active_font"), value: fontStore.selectedTitle),
+                    InfoRow(title: L10n.tr("info.modules"), value: L10n.tr("settings.about.modules_value"))
                 ]
             ))
         }
@@ -200,11 +213,11 @@ final class MoreInfoController: UITableViewController {
         cell.detailTextLabel?.numberOfLines = 1
         cell.detailTextLabel?.lineBreakMode = .byTruncatingMiddle
         if copiedPath == path {
-            cell.detailTextLabel?.text = "Copied"
+            cell.detailTextLabel?.text = L10n.tr("common.copied")
             cell.detailTextLabel?.textColor = .systemGreen
         } else {
             var value = row.value
-            if row.title == "Bundle Path", let range = value.range(of: "/procursus/") {
+            if row.isBundlePath, let range = value.range(of: "/procursus/") {
                 value = "/var/jb/" + value[range.upperBound...]
             }
             cell.detailTextLabel?.text = value

@@ -12,6 +12,17 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/settings.png" width="250" alt="Settings tab">
 </p>
 
+## What's new in 0.8.0
+
+- Interface languages: Русский, English, Polski, Deutsch, Français, or follow the system language. Change it in **Settings → Language**; the UI updates right away. Backup dates and confirmation dialogs use the selected language too.
+- **Author** row in Settings → About.
+- **RGB Speed** in Style → Motion: Slow, Normal, Fast, or a custom interval from 0.04 to 0.30 s. The preview animates live and no respring is needed.
+- **Home Screen presets** in Tweaks: **Clean** and **Minimal** apply a group of options at once.
+- **Apps** tab now shows only user-facing apps with their real icons, instead of system services.
+- **Backup restore and import** ask for confirmation and validate the file first (32 MB file limit, font data up to 16 MB). Exported backups now include the app version and export date; older backups still import.
+- **Quiet Hours** use a 24-hour time picker and show overnight windows explicitly.
+- **Info** tab shows SDK and platform build details and hides empty rows.
+
 ## Requirements
 
 - iPhone 8 (iPhone10,1 or iPhone10,4)
@@ -23,9 +34,17 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.7.1_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.8.0_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
+
+You can also add the Sileo / Zebra repository and install updates from there:
+
+```text
+https://wextikit00.github.io/ios20ss-repo/
+```
+
+The release also includes an `.ipa` of the companion app for sideloading. It is optional: the `.deb` is what installs both the tweak and the app.
 
 Open the app and turn on **Enable Tweak**. The tweak is off after a fresh install.
 
@@ -34,6 +53,7 @@ If you are updating from an older StatusNet build, install over it normally. The
 ## Tweaks tab
 
 - Quick **Respring** button and a status card that shows whether the tweak is active.
+- **Presets:** Clean (labels, page dots, badges, dock, folders) and Minimal (Clean plus Home Bar, breadcrumbs, Spotlight, Today View, App Library).
 - **Home Screen:** Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library.
 - **Lock Screen:** Hide Unlock Prompt, Double Tap to Wake.
 - **Battery:** RGB Battery.
@@ -48,7 +68,7 @@ Respring after toggling Disable Today View or Disable App Library.
 
 - **Status bar indicators:** Wi-Fi, Cellular, VPN, Battery, Airplane Mode, Focus, Carrier, Rotation Lock, Alarm, Location, Bluetooth, AirPlay, Hotspot, CarPlay. Each indicator can use a color swatch, the color picker or a HEX code, RGB cycling, a custom PNG/JPEG icon, and Scale (50–180%) and X/Y offset sliders. Carrier also accepts custom text (up to 24 characters) or a custom logo.
 - **Duo 3-in-1:** combines a battery ring, Wi-Fi/Cellular glyph, VPN dot, and optional battery percentage into one indicator.
-- **Motion:** Smooth Fades, Network Activity Pulse, Live Speed.
+- **Motion:** Smooth Fades, Network Activity Pulse, Live Speed, and RGB Speed (Slow / Normal / Fast or a custom interval).
 - **Fonts:** System, Rounded, Serif, Monospaced, Quicksand (Nunito is used for Cyrillic), or a TTF/OTF file imported from Files. The font picker has a live Latin and Cyrillic preview.
 
 To change the color quickly, tap the Color row. The color picker, HEX input, Auto, and preset swatches are all there.
@@ -73,12 +93,18 @@ Shows app build details, URL and query schemes, device model, iOS version, uptim
 
 ## Settings tab
 
+- **Language:** System, Русский, English, Polski, Deutsch, Français
 - Save Backup and Restore Backup
 - Export to Files and Import from Files
 - Respring
 - Reset Global Settings, Reset All Apps, and Reset Everything
+- About: version, target, author, modules
 
 Settings are mirrored automatically to `/var/mobile/Library/Application Support/iOs20sS`, so they survive a respring or a re-jailbreak. Exporting a backup to Files keeps a copy outside the device.
+
+## Languages
+
+The app is translated into English, Russian, Polish, German, and French. By default it follows the iPhone language. You can pick a different language in Settings → Language; the change applies immediately without restarting the app. Dates in backup rows and alerts also use the selected language.
 
 ## Good to know
 
@@ -91,3 +117,7 @@ Settings are mirrored automatically to `/var/mobile/Library/Application Support/
 ## Fonts
 
 Quicksand and Nunito are included under the SIL Open Font License 1.1. The license texts are in `assets/Quicksand-OFL.txt` and `assets/Nunito-OFL.txt`.
+
+## License
+
+Source code and documentation are licensed under the MIT License; see [LICENSE](LICENSE). The iOs20sS name and logo are not covered by the MIT License. Bundled fonts remain under the SIL Open Font License 1.1.

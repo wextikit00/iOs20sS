@@ -20,7 +20,7 @@ static CFStringRef const FontChanged = CFSTR("com.meow.ios20ss.font-changed");
 @property(nonatomic, copy) NSString *fallbackPostScriptName;
 @property(nonatomic, assign) CTFontDescriptorRef regularDescriptor;
 @property(nonatomic, assign) CTFontDescriptorRef boldDescriptor;
-@property(nonatomic, strong) NSCache<NSString *, UIFont *> *cache;
+@property(nonatomic, strong) NSCache<NSNumber *, UIFont *> *cache;
 @end
 @implementation I20FontChoice
 - (instancetype)init {
@@ -64,13 +64,15 @@ static UIFontDescriptor *fallbackDescriptor(CGFloat size, BOOL bold) {
     return [UIFontDescriptor fontDescriptorWithFontAttributes:attributes];
 }
 
+static BOOL hasFontWithoutAFont;
+
 static UIFont *fontFromCTFont(CTFontRef source) {
     if (!source) return nil;
     id candidate = (__bridge id)source;
     if ([candidate respondsToSelector:@selector(fontDescriptor)]) return candidate;
     NSString *name = CFBridgingRelease(CTFontCopyPostScriptName(source));
     CGFloat size = CTFontGetSize(source);
-    if ([UIFont respondsToSelector:@selector(fontWithNameWithoutAFont:size:)]) {
+    if (hasFontWithoutAFont) {
         return [UIFont fontWithNameWithoutAFont:name size:size];
     }
     return [UIFont fontWithName:name size:size];
@@ -120,8 +122,7 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
     bold |= (traits & UIFontDescriptorTraitBold) != 0;
     italic |= (traits & UIFontDescriptorTraitItalic) != 0;
     if (choice.artwork) {
-        int halfPts = (int)llround(font.pointSize * 2.0);
-        NSString *cacheKey = [NSString stringWithFormat:@"%d_%d_%d", halfPts, bold ? 1 : 0, italic ? 1 : 0];
+        NSNumber *cacheKey = @(((NSInteger)llround(font.pointSize * 2.0) << 2) | (bold ? 2 : 0) | (italic ? 1 : 0));
         UIFont *cached = [choice.cache objectForKey:cacheKey];
         if (cached) return cached;
 
@@ -139,6 +140,9 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
         }
         return font;
     }
+    NSNumber *cacheKey = @(((NSInteger)llround(font.pointSize * 2.0) << 2) | (bold ? 2 : 0) | (italic ? 1 : 0));
+    UIFont *cached = [choice.cache objectForKey:cacheKey];
+    if (cached) return cached;
     UIFontDescriptor *descriptor = [font.fontDescriptor fontDescriptorWithDesign:choice.design];
     if (!descriptor) {
         descriptor = [fallbackDescriptor(font.pointSize, bold) fontDescriptorWithDesign:choice.design];
@@ -146,9 +150,12 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
     if (italic && descriptor && !(descriptor.symbolicTraits & UIFontDescriptorTraitItalic)) {
         descriptor = [descriptor fontDescriptorWithSymbolicTraits:descriptor.symbolicTraits | UIFontDescriptorTraitItalic] ?: descriptor;
     }
-    if (descriptor && [UIFont respondsToSelector:@selector(fontWithNameWithoutAFont:size:)]) {
+    if (descriptor && hasFontWithoutAFont) {
         UIFont *preferred = namedPreset(choice.design, font.pointSize, bold, italic);
-        if (preferred) return preferred;
+        if (preferred) {
+            [choice.cache setObject:preferred forKey:cacheKey];
+            return preferred;
+        }
     }
     if (descriptor) {
         CTFontDescriptorRef description = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)descriptor.fontAttributes);
@@ -156,9 +163,14 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
         UIFont *preferred = fontFromCTFont(source);
         if (source) CFRelease(source);
         if (description) CFRelease(description);
-        if (preferred) return preferred;
+        if (preferred) {
+            [choice.cache setObject:preferred forKey:cacheKey];
+            return preferred;
+        }
     }
-    return namedPreset(choice.design, font.pointSize, bold, italic) ?: font;
+    UIFont *fallback = namedPreset(choice.design, font.pointSize, bold, italic);
+    if (fallback) [choice.cache setObject:fallback forKey:cacheKey];
+    return fallback ?: font;
 }
 
 static UIFont *systemFont(id cls, SEL selector, CGFloat size) {
@@ -227,7 +239,7 @@ static void reloadFont(void) {
             preset = appPreset;
         }
     }
-    if (![preset isKindOfClass:NSString.class]) {
+    if (![preset isKindOfClass:NSString.class] || [preset isEqualToString:@"system"]) {
         fontSettings.choice = nil;
         return;
     }
@@ -298,6 +310,7 @@ static IMP hook(Class meta, SEL selector, IMP implementation) {
 
 __attribute__((constructor)) static void installFonts(void) {
     if (![[NSBundle.mainBundle.bundlePath pathExtension] isEqualToString:@"app"]) return;
+    hasFontWithoutAFont = [UIFont respondsToSelector:@selector(fontWithNameWithoutAFont:size:)];
     fontSettings = [[I20FontSettings alloc] init];
     reloadFont();
     Class meta = object_getClass(UIFont.class);

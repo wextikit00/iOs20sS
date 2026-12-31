@@ -1,0 +1,366 @@
+/* Common */
+"app.name" = "iOs20sS";
+"common.ok" = "OK";
+"common.cancel" = "Annuler";
+"common.save" = "Enregistrer";
+"common.reset" = "Réinitialiser";
+"common.default" = "Par défaut";
+"common.off" = "Désactivé";
+"common.on" = "Activé";
+"common.enabled" = "Activé";
+"common.disabled" = "Désactivé";
+"common.active" = "Actif";
+"common.none" = "Aucun";
+"common.unknown" = "Inconnu";
+"common.copied" = "Copié";
+"common.respring" = "Respring";
+"common.preview" = "Aperçu";
+"common.auto" = "Auto";
+"common.inherit_global" = "Hériter du global";
+"common.global" = "Global";
+"common.styled_count" = "%d modifiés";
+"common.custom_count" = "Perso : %d";
+"unit.sec" = "s";
+"unit.pt" = "pt";
+"common.today_time" = "Aujourd’hui, %@";
+"common.yesterday_time" = "Hier, %@";
+
+/* Languages */
+"lang.title" = "Langue";
+"lang.system" = "Système";
+"lang.footer" = "Appliqué immédiatement sans redémarrer l’app.";
+
+/* Tabs */
+"tab.tweaks" = "Tweaks";
+"tab.style" = "Style";
+"tab.apps" = "Apps";
+"tab.info" = "Infos";
+"tab.settings" = "Réglages";
+
+/* Header */
+"header.version_detail" = "Version %@ · Dopamine rootless";
+
+/* Indicators */
+"ind.wifi" = "Wi-Fi";
+"ind.cellular" = "Cellulaire";
+"ind.vpn" = "VPN";
+"ind.battery" = "Batterie";
+"ind.airplane" = "Mode Avion";
+"ind.focus" = "Concentration";
+"ind.carrier" = "Opérateur";
+"ind.rotation" = "Verrouillage rotation";
+"ind.alarm" = "Alarme";
+"ind.location" = "Localisation";
+"ind.bluetooth" = "Bluetooth";
+"ind.airplay" = "AirPlay";
+"ind.hotspot" = "Partage de connexion";
+"ind.carplay" = "CarPlay";
+
+/* Swatches */
+"swatch.auto" = "Auto";
+"swatch.white" = "Blanc";
+"swatch.red" = "Rouge";
+"swatch.orange" = "Orange";
+"swatch.yellow" = "Jaune";
+"swatch.green" = "Vert";
+"swatch.mint" = "Menthe";
+"swatch.cyan" = "Cyan";
+"swatch.blue" = "Bleu";
+"swatch.indigo" = "Indigo";
+"swatch.purple" = "Violet";
+"swatch.pink" = "Rose";
+
+/* Tweaks Tab */
+"tweaks.sec.general" = "Général";
+"tweaks.enable" = "Activer le tweak";
+"tweaks.sec.presets" = "Préréglages";
+"tweaks.presets.footer" = "Applique un ensemble d’options de l’écran d’accueil. Chaque réglage reste modifiable ensuite.";
+"tweaks.preset.clean" = "Clean";
+"tweaks.preset.clean.detail" = "Noms, points, pastilles, Dock, dossiers";
+"tweaks.preset.minimal" = "Minimal";
+"tweaks.preset.minimal.detail" = "Clean + barre, retour, recherche, widgets, bibliothèque";
+"tweaks.preset.clean.confirm_title" = "Appliquer le préréglage Clean ?";
+"tweaks.preset.clean.confirm_msg" = "Masque les noms d’apps, points de page et pastilles, et rend le Dock et les dossiers transparents. Désactive les options Minimal (barre Home, bouton retour, Spotlight, vue Aujourd’hui, Bibliothèque d’apps).";
+"tweaks.preset.minimal.confirm_title" = "Appliquer le préréglage Minimal ?";
+"tweaks.preset.minimal.confirm_msg" = "Active toutes les options Clean ainsi que le masquage de la barre Home et du bouton retour, et désactive Spotlight, la vue Aujourd’hui et la Bibliothèque d’apps. Un respring est requis pour Aujourd’hui et la Bibliothèque.";
+"tweaks.preset.apply" = "Appliquer";
+"tweaks.preset.applied_clean" = "Préréglage Clean appliqué.";
+"tweaks.preset.applied_minimal" = "Préréglage Minimal appliqué. Faites un respring pour la vue Aujourd’hui et la Bibliothèque d’apps.";
+
+"tweaks.sec.home" = "Écran d’accueil";
+"tweaks.home.footer" = "Faites un respring après avoir modifié la vue Aujourd’hui ou la Bibliothèque d’apps.";
+"tweaks.hide_home_bar" = "Masquer la barre Home";
+"tweaks.hide_breadcrumbs" = "Masquer le bouton retour";
+"tweaks.hide_labels" = "Masquer les noms d’apps";
+"tweaks.hide_dots" = "Masquer les points de page";
+"tweaks.hide_badges" = "Masquer les pastilles";
+"tweaks.transparent_dock" = "Dock transparent";
+"tweaks.transparent_folders" = "Dossiers transparents";
+"tweaks.disable_spotlight" = "Désactiver Spotlight";
+"tweaks.disable_today" = "Désactiver Aujourd’hui";
+"tweaks.disable_library" = "Désactiver Bibliothèque d’apps";
+
+"tweaks.sec.lock" = "Écran verrouillé";
+"tweaks.lock.footer" = "Le double toucher fonctionne écran assombri (l’écran LCD de l’iPhone 8 ne gère pas le réveil en veille profonde).";
+"tweaks.hide_unlock" = "Masquer l’invite de déverrouillage";
+"tweaks.double_tap_wake" = "Double toucher pour réveiller";
+
+"tweaks.sec.battery" = "Batterie";
+"tweaks.rgb_battery" = "Batterie RGB";
+
+"tweaks.sec.alarm" = "Alarme";
+"tweaks.alarm.footer" = "Met le volume au maximum et amplifie le son 2× avec un limiteur doux. Les morceaux DRM n’ont que le volume max.";
+"tweaks.alarm_boost" = "Alarme 200 %";
+
+"tweaks.sec.notif" = "Notifications";
+"tweaks.notif.footer" = "Ne pas déranger et les heures calmes par app se règlent dans Apps.";
+"tweaks.no_stack_dim" = "Sans assombrissement de pile";
+"tweaks.hide_blur" = "Masquer le flou de fond";
+"tweaks.hide_text_locked" = "Masquer le texte verrouillé";
+"tweaks.auto_clear" = "Effacer à l’ouverture";
+"tweaks.auto_hide" = "Masquer les bannières auto";
+"tweaks.auto_hide.msg" = "Délai avant fermeture (1 à 30 s), ou 0 pour désactiver.";
+"tweaks.auto_hide.sec_fmt" = "%g s";
+
+"tweaks.sec.banner_icon" = "Icône des bannières";
+"tweaks.banner_icon.footer" = "L’icône ronde remplace le rayon des coins. 0 pt donne des angles droits.";
+"tweaks.hide_icon" = "Masquer l’icône";
+"tweaks.circle_icon" = "Icône ronde";
+"tweaks.corner_radius" = "Rayon des coins";
+"tweaks.corner_radius.msg" = "De 0 à 24 pt, ou valeur par défaut d’iOS.";
+"tweaks.pt_fmt" = "%g pt";
+
+"tweaks.sec.quick_actions" = "Actions rapides";
+"tweaks.quick_actions.footer" = "Appuyez longuement sur une app et choisissez « iOs20sS · Storage ».";
+"tweaks.storage_menu" = "Menu Stockage";
+
+/* Style Tab */
+"style.sec.status_bar" = "Barre d’état";
+"style.indicators" = "Indicateurs";
+"style.indicators.footer_global" = "Les icônes s’affichent lorsqu’elles sont actives dans iOS.";
+"style.indicators.footer_app" = "S’applique uniquement à cette app.";
+"style.sec.duo" = "Duo 3-en-1";
+"style.duo.row" = "Icône Duo 3-en-1";
+"style.duo.footer" = "Anneau batterie, icône Wi-Fi/réseau, point VPN et pourcentage optionnel réunis.";
+"style.duo.enable" = "Activer Duo 3-en-1";
+"style.duo.hide_native" = "Masquer les icônes système";
+"style.duo.show_percent" = "Afficher % batterie";
+"style.duo.charging_pulse" = "Pulsation en charge";
+"style.duo.appearance_footer" = "Auto : vert en charge, jaune en économie d’énergie, rouge à 20 % ou moins.";
+
+"style.sec.motion" = "Animation";
+"style.motion.footer" = "La vitesse RGB règle l’intervalle (0,04–0,30 s, 0,12 s par défaut). Plus petit = plus rapide, appliqué sans respring.";
+"style.smooth_fades" = "Fondus fluides";
+"style.net_pulse" = "Pulsation réseau";
+"style.live_speed" = "Débit en direct";
+"style.rgb_speed" = "Vitesse RGB";
+"style.rgb_speed.slow" = "Lente";
+"style.rgb_speed.normal" = "Normale";
+"style.rgb_speed.fast" = "Rapide";
+"style.rgb_speed.custom" = "Intervalle personnalisé…";
+"style.rgb_speed.msg" = "Choisissez une vitesse ou saisissez un intervalle entre 0,04 et 0,30 s.";
+"style.rgb_speed.custom_title" = "Vitesse RGB (s)";
+"style.rgb_speed.custom_msg" = "De 0,04 (le plus rapide) à 0,30 (le plus lent). Défaut : 0,12.";
+
+"style.sec.fonts" = "Polices";
+"style.font" = "Police";
+"style.fonts.footer" = "S’applique partout. Surcharge par app dans Apps.";
+
+"style.sec.sound" = "Son";
+"style.sec.appearance" = "Apparence";
+"style.sec.custom_icon" = "Icône perso";
+"style.style_vpn" = "Styliser VPN";
+"style.color" = "Couleur";
+"style.color_picker" = "Sélecteur de couleur";
+"style.enter_hex" = "Saisir HEX";
+"style.hex" = "HEX";
+"style.rgb_mode" = "Mode RGB";
+"style.scale" = "Échelle";
+"style.scale.title" = "Échelle, %";
+"style.offset_x" = "Décalage X";
+"style.offset_x.title" = "Décalage X, pt";
+"style.offset_y" = "Décalage Y";
+"style.offset_y.title" = "Décalage Y, pt";
+"style.carrier_name" = "Nom d’opérateur";
+"style.carrier_name.msg" = "24 caractères max. Laisser vide pour le nom iOS.";
+"style.carrier_name.placeholder" = "Par défaut iOS";
+"style.pick_logo" = "Choisir un logo…";
+"style.pick_image" = "Choisir une image…";
+"style.remove_logo" = "Retirer le logo";
+"style.reset_icon" = "Réinitialiser l’icône";
+
+/* Settings Tab */
+"settings.sec.backup" = "Sauvegarde";
+"settings.backup.footer" = "Copie automatique vers Application Support.";
+"settings.backup.save" = "Enregistrer la sauvegarde";
+"settings.backup.restore" = "Restaurer la sauvegarde";
+"settings.backup.export" = "Exporter vers Fichiers";
+"settings.backup.import" = "Importer depuis Fichiers";
+"settings.sec.system" = "Système";
+"settings.sec.reset" = "Réinitialisation";
+"settings.reset.global" = "Réinitialiser réglages globaux";
+"settings.reset.apps" = "Réinitialiser toutes les apps";
+"settings.reset.all" = "Tout réinitialiser";
+"settings.sec.about" = "À propos";
+"settings.about.author" = "Auteur";
+"settings.about.version" = "Version";
+"settings.about.target" = "Cible";
+"settings.about.modules" = "Modules";
+"settings.about.modules_value" = "iOs20sS · Fonts · Alarm";
+
+/* Backups */
+"backup.saved" = "Sauvegarde enregistrée (réglages, opérateur, icônes, règles d’apps et polices).";
+"backup.save_failed" = "Échec de l’enregistrement de la sauvegarde.";
+"backup.none" = "Aucune sauvegarde locale trouvée.";
+"backup.restored" = "Réglages restaurés depuis la sauvegarde locale.";
+"backup.restore_failed" = "Échec de la restauration.";
+"backup.restore_confirm_title" = "Restaurer la sauvegarde ?";
+"backup.restore_confirm_msg" = "Les réglages et polices actuels seront remplacés par la sauvegarde locale.";
+"backup.restore_confirm_action" = "Restaurer";
+"backup.export_failed" = "Échec de l’exportation.";
+"backup.imported" = "Sauvegarde importée.";
+"backup.import_failed" = "Échec de l’importation.";
+"backup.import_confirm_title" = "Importer la sauvegarde ?";
+"backup.import_confirm_msg" = "Les réglages actuels seront remplacés par ce fichier.";
+"backup.import_confirm_msg_fonts" = "Les réglages et polices actuels seront remplacés par ce fichier.";
+"backup.import_meta_version" = "Version de l’app : %@";
+"backup.import_meta_date" = "Exportée : %@";
+"backup.import_confirm_action" = "Importer";
+"backup.invalid" = "Fichier de sauvegarde iOs20sS invalide.";
+"backup.too_large" = "Fichier trop volumineux (32 Mo maximum).";
+"backup.invalid_font_data" = "Données de police invalides ou trop lourdes (16 Mo maximum).";
+
+/* Dialogs & Errors */
+"respring.title" = "Faire un respring ?";
+"respring.msg" = "Redémarre SpringBoard pour appliquer les changements de l’écran d’accueil.";
+"reset.duo.title" = "Réinitialiser Duo 3-en-1 ?";
+"reset.duo.msg" = "Toutes les options de l’icône Duo 3-en-1 (couleur, RGB, échelle, décalages, interrupteurs) seront remises à zéro.";
+"reset.duo.failed" = "Impossible de réinitialiser Duo 3-en-1.";
+"reset.ind.title" = "Réinitialiser « %@ » ?";
+"reset.ind.msg" = "Couleur, RGB, échelle, décalages et image perso de cet indicateur seront réinitialisés.";
+"reset.ind.failed" = "Impossible de réinitialiser cet indicateur.";
+"reset.global.title" = "Réinitialiser les réglages globaux ?";
+"reset.global.msg" = "Les réglages globaux de la barre d’état, de l’alarme et des polices seront effacés. Les règles par app seront conservées.";
+"reset.global.failed" = "Impossible de réinitialiser les réglages globaux.";
+"reset.apps.title" = "Réinitialiser toutes les apps ?";
+"reset.apps.msg" = "Les surcharges de barre d’état et de police par app seront supprimées. Les réglages globaux seront conservés.";
+"reset.apps.failed" = "Impossible de réinitialiser les réglages des apps.";
+"reset.all.title" = "Tout réinitialiser ?";
+"reset.all.msg" = "Le tweak sera désactivé. Tous les réglages globaux et par app, images et polices seront supprimés.";
+"reset.all.failed" = "Impossible de tout réinitialiser.";
+
+"err.save_tweak" = "Impossible d’enregistrer les réglages du tweak.";
+"err.range_fmt" = "De %g à %g";
+"err.invalid_number" = "Saisissez un nombre dans la plage indiquée.";
+"err.invalid_opt_pos" = "Saisissez 0 (désactivé) ou un nombre de %d à %d.";
+"err.invalid_opt" = "Saisissez un nombre de %d à %d.";
+"err.invalid_hex" = "Saisissez six chiffres hexadécimaux.";
+"err.invalid_image" = "Choisissez une image PNG ou JPEG jusqu’à 12 Mo et 4096 × 4096 pixels.";
+
+/* Fonts */
+"fonts.title" = "Polices";
+"fonts.preset.system" = "Système";
+"fonts.preset.rounded" = "Arrondie";
+"fonts.preset.serif" = "Serif";
+"fonts.preset.monospaced" = "Chasse fixe";
+"fonts.preset.quicksand" = "Quicksand";
+"fonts.preset.custom" = "Importée";
+"fonts.sec.presets" = "Préréglages";
+"fonts.sec.custom" = "Police perso";
+"fonts.presets.footer" = "S’applique aux apps UIKit. Quicksand utilise Nunito pour le cyrillique. Rouvrez les apps actives pour actualiser.";
+"fonts.custom.footer" = "TTF ou OTF jusqu’à 16 Mo.";
+"fonts.import" = "Importer TTF / OTF…";
+"fonts.remove" = "Supprimer la police";
+"fonts.sample" = "Abc 123 · Voix ambiguë d’un cœur !";
+"fonts.err.title" = "Police";
+"fonts.err.save" = "Impossible d’enregistrer la police.";
+"fonts.err.invalid" = "Choisissez un fichier TTF ou OTF valide jusqu’à 16 Mo.";
+
+/* Apps Tab */
+"apps.springboard" = "Écran d’accueil (SpringBoard)";
+"apps.search_placeholder" = "Rechercher une app ou Bundle ID";
+"apps.sec.configured" = "Configurées";
+"apps.sec.add" = "Ajouter une app";
+"apps.footer.inherit" = "Les options non définies suivent les réglages globaux.";
+"apps.add_bundle" = "Ajouter par Bundle ID";
+"apps.reset_all" = "Réinitialiser toutes les apps";
+"apps.summary.status_bar" = "Barre d’état";
+"apps.summary.name" = "Nom : %@";
+"apps.summary.font" = "Police : %@";
+"apps.prompt_bundle.title" = "Bundle ID";
+"apps.prompt_bundle.msg" = "Exemple : com.apple.mobilesafari ou com.apple.Preferences";
+"apps.prompt_bundle.open" = "Ouvrir";
+"apps.err.invalid_bundle" = "Saisissez un Bundle ID valide.";
+
+"app_detail.sec.status_bar" = "Barre d’état";
+"app_detail.sec.icon_font" = "Icône et police";
+"app_detail.sec.notif" = "Notifications et heures calmes";
+"app_detail.sec.actions" = "Actions et infos";
+"app_detail.footer.bundle" = "Bundle ID : %@";
+"app_detail.footer.icon_font" = "Fermez et rouvrez l’app pour charger la nouvelle police. Un respring peut être requis pour renommer l’icône.";
+"app_detail.footer.notif" = "Le filtre de chats cherche des mots-clés séparés par des virgules dans le titre, sous-titre, message ou thread ID. Vide = toute l’app en sourdine pendant les heures calmes.";
+"app_detail.footer.quiet_window" = "Plage active : %@ – %@";
+"app_detail.footer.quiet_overnight" = "Plage active : %@ – %@ (sur minuit)";
+"app_detail.rename_icon" = "Renommer l’icône";
+"app_detail.rename_icon.msg" = "Laisser vide pour le nom d’origine.";
+"app_detail.dnd" = "Ne pas déranger";
+"app_detail.quiet_hours" = "Heures calmes";
+"app_detail.quiet_start" = "Début";
+"app_detail.quiet_end" = "Fin";
+"app_detail.chat_filter" = "Filtre de chats";
+"app_detail.all_chats" = "Tous les chats";
+"app_detail.info_schemes" = "Infos app et schémas URL";
+"app_detail.cold_start" = "Démarrage à froid";
+"app_detail.cold_start.detail" = "Tuer · Cache · Lancer";
+"app_detail.cold_start.failed" = "Impossible de lancer le démarrage à froid.";
+"app_detail.reset_app" = "Réinitialiser l’app";
+"app_detail.reset_app.title" = "Réinitialiser « %@ » ?";
+"app_detail.reset_app.msg" = "Tous les réglages perso de barre d’état et de police pour cette app seront supprimés.";
+"app_detail.enabled_for" = "iOs20sS pour %@";
+"app_detail.font_for" = "Police pour %@";
+"app_detail.err.save" = "Impossible d’enregistrer les réglages.";
+"app_detail.time.overnight" = "Sur minuit (%@ – %@)";
+"app_detail.time.window" = "Plage : %@ – %@";
+
+/* Info Tab */
+"info.app_fallback" = "Infos app";
+"info.sec.app" = "Application";
+"info.footer.copy" = "Touchez une ligne pour copier sa valeur.";
+"info.bundle_id" = "Bundle ID";
+"info.version" = "Version";
+"info.build" = "Build";
+"info.min_ios" = "iOS min.";
+"info.sdk_name" = "SDK";
+"info.sdk_build" = "Build SDK";
+"info.platform_name" = "Plateforme";
+"info.platform_build" = "Build plateforme";
+"info.executable" = "Exécutable";
+"info.arch" = "Architecture";
+"info.bundle_path" = "Chemin du paquet";
+"info.url_schemes" = "Schémas URL (%d)";
+"info.query_schemes" = "Schémas Query (%d)";
+"info.sec.device" = "Appareil";
+"info.device" = "Modèle";
+"info.ios_version" = "Version d’iOS";
+"info.uptime" = "Temps d’activité";
+"info.uptime_dhm" = "%d j %d h %d m";
+"info.uptime_hm" = "%d h %d m";
+"info.uptime_m" = "%d m";
+"info.thermal" = "État thermique";
+"info.thermal.nominal" = "Normal";
+"info.thermal.fair" = "Modéré";
+"info.thermal.serious" = "Élevé";
+"info.thermal.critical" = "Critique";
+"info.low_power" = "Économie d’énergie";
+"info.battery" = "Batterie";
+"info.battery.charging" = "En charge";
+"info.battery.full" = "Chargée";
+"info.battery.unplugged" = "Sur batterie";
+"info.jb_root" = "Racine jailbreak";
+"info.jb_active" = "/var/jb (Actif)";
+"info.jb_missing" = "Introuvable";
+"info.master" = "Interrupteur principal";
+"info.overrides" = "Règles par app";
+"info.renamed_icons" = "Icônes renommées";
+"info.active_font" = "Police active";
+"info.modules" = "Modules";

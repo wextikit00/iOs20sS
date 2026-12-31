@@ -11,13 +11,13 @@ final class SettingsHeaderView: UIView {
         logoView.contentMode = .scaleAspectFit
 
         let nameLabel = UILabel()
-        nameLabel.text = "iOs20sS"
+        nameLabel.text = L10n.tr("app.name")
         nameLabel.font = .systemFont(ofSize: 22, weight: .bold)
         nameLabel.textAlignment = .center
 
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let detailLabel = UILabel()
-        detailLabel.text = "Version \(version) · Dopamine rootless"
+        detailLabel.text = L10n.fmt("header.version_detail", version)
         detailLabel.font = .preferredFont(forTextStyle: .footnote)
         detailLabel.textColor = .secondaryLabel
         detailLabel.textAlignment = .center

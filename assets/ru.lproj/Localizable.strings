@@ -1,0 +1,366 @@
+/* Common */
+"app.name" = "iOs20sS";
+"common.ok" = "ОК";
+"common.cancel" = "Отмена";
+"common.save" = "Сохранить";
+"common.reset" = "Сбросить";
+"common.default" = "По умолчанию";
+"common.off" = "Выкл.";
+"common.on" = "Вкл.";
+"common.enabled" = "Включено";
+"common.disabled" = "Выключено";
+"common.active" = "Активен";
+"common.none" = "Нет";
+"common.unknown" = "Неизвестно";
+"common.copied" = "Скопировано";
+"common.respring" = "Респринг";
+"common.preview" = "Предпросмотр";
+"common.auto" = "Авто";
+"common.inherit_global" = "Как в глобальных";
+"common.global" = "Глобальные";
+"common.styled_count" = "Настроено: %d";
+"common.custom_count" = "Своих: %d";
+"unit.sec" = "с";
+"unit.pt" = "пт";
+"common.today_time" = "Сегодня, %@";
+"common.yesterday_time" = "Вчера, %@";
+
+/* Languages */
+"lang.title" = "Язык";
+"lang.system" = "Как в системе";
+"lang.footer" = "Применяется сразу, без перезапуска.";
+
+/* Tabs */
+"tab.tweaks" = "Твики";
+"tab.style" = "Стиль";
+"tab.apps" = "Приложения";
+"tab.info" = "Инфо";
+"tab.settings" = "Настройки";
+
+/* Header */
+"header.version_detail" = "Версия %@ · Dopamine rootless";
+
+/* Indicators */
+"ind.wifi" = "Wi-Fi";
+"ind.cellular" = "Сотовая сеть";
+"ind.vpn" = "VPN";
+"ind.battery" = "Батарея";
+"ind.airplane" = "Авиарежим";
+"ind.focus" = "Фокусирование";
+"ind.carrier" = "Оператор";
+"ind.rotation" = "Блок. ориентации";
+"ind.alarm" = "Будильник";
+"ind.location" = "Геолокация";
+"ind.bluetooth" = "Bluetooth";
+"ind.airplay" = "AirPlay";
+"ind.hotspot" = "Режим модема";
+"ind.carplay" = "CarPlay";
+
+/* Swatches */
+"swatch.auto" = "Авто";
+"swatch.white" = "Белый";
+"swatch.red" = "Красный";
+"swatch.orange" = "Оранжевый";
+"swatch.yellow" = "Жёлтый";
+"swatch.green" = "Зелёный";
+"swatch.mint" = "Мятный";
+"swatch.cyan" = "Голубой";
+"swatch.blue" = "Синий";
+"swatch.indigo" = "Индиго";
+"swatch.purple" = "Фиолетовый";
+"swatch.pink" = "Розовый";
+
+/* Tweaks Tab */
+"tweaks.sec.general" = "Основное";
+"tweaks.enable" = "Включить твик";
+"tweaks.sec.presets" = "Пресеты";
+"tweaks.presets.footer" = "Включает набор параметров экрана «Домой» за раз. Затем переключатели можно менять вручную.";
+"tweaks.preset.clean" = "Clean";
+"tweaks.preset.clean.detail" = "Подписи, точки, бейджи, док, папки";
+"tweaks.preset.minimal" = "Minimal";
+"tweaks.preset.minimal.detail" = "Clean + полоса, возврат, поиск, виджеты, библиотека";
+"tweaks.preset.clean.confirm_title" = "Применить пресет Clean?";
+"tweaks.preset.clean.confirm_msg" = "Включает скрытие подписей, точек страниц и бейджей, прозрачный док и папки. Выключает дополнительные опции Minimal (полоса Home, возврат, Spotlight, «Сегодня», Библиотека).";
+"tweaks.preset.minimal.confirm_title" = "Применить пресет Minimal?";
+"tweaks.preset.minimal.confirm_msg" = "Включает все опции Clean, а также скрытие полосы Home и кнопки возврата, отключение Spotlight, «Сегодня» и Библиотеки приложений. Для «Сегодня» и Библиотеки нужен респринг.";
+"tweaks.preset.apply" = "Применить";
+"tweaks.preset.applied_clean" = "Пресет Clean применён.";
+"tweaks.preset.applied_minimal" = "Пресет Minimal применён. Сделайте респринг, чтобы применить отключение «Сегодня» и Библиотеки.";
+
+"tweaks.sec.home" = "Экран «Домой»";
+"tweaks.home.footer" = "После изменения «Сегодня» или Библиотеки приложений сделайте респринг.";
+"tweaks.hide_home_bar" = "Скрыть полосу Home";
+"tweaks.hide_breadcrumbs" = "Скрыть кнопку возврата";
+"tweaks.hide_labels" = "Скрыть подписи иконок";
+"tweaks.hide_dots" = "Скрыть точки страниц";
+"tweaks.hide_badges" = "Скрыть бейджи приложений";
+"tweaks.transparent_dock" = "Прозрачный док";
+"tweaks.transparent_folders" = "Прозрачные папки";
+"tweaks.disable_spotlight" = "Отключить Spotlight";
+"tweaks.disable_today" = "Отключить «Сегодня»";
+"tweaks.disable_library" = "Отключить Библиотеку приложений";
+
+"tweaks.sec.lock" = "Экран блокировки";
+"tweaks.lock.footer" = "Двойное касание работает при приглушённом экране (на LCD iPhone 8 нет пробуждения из глубокого сна).";
+"tweaks.hide_unlock" = "Скрыть подсказку разблокировки";
+"tweaks.double_tap_wake" = "Двойное касание для пробуждения";
+
+"tweaks.sec.battery" = "Батарея";
+"tweaks.rgb_battery" = "RGB-батарея";
+
+"tweaks.sec.alarm" = "Будильник";
+"tweaks.alarm.footer" = "Выставляет громкость на максимум и усиливает сигнал 2× с мягким лимитером. Для DRM-треков меняется только громкость.";
+"tweaks.alarm_boost" = "Будильник 200%";
+
+"tweaks.sec.notif" = "Уведомления";
+"tweaks.notif.footer" = "Не беспокоить и тихие часы настраиваются во вкладке «Приложения».";
+"tweaks.no_stack_dim" = "Убрать затемнение стека";
+"tweaks.hide_blur" = "Скрыть размытие фона";
+"tweaks.hide_text_locked" = "Скрывать текст при блокировке";
+"tweaks.auto_clear" = "Автоочистка при открытии";
+"tweaks.auto_hide" = "Автоскрытие баннеров";
+"tweaks.auto_hide.msg" = "Через сколько секунд скрывать баннер (1–30), или 0 для отключения.";
+"tweaks.auto_hide.sec_fmt" = "%g с";
+
+"tweaks.sec.banner_icon" = "Иконка баннера";
+"tweaks.banner_icon.footer" = "Круглая иконка перекрывает радиус скругления. 0 пт — квадратные углы.";
+"tweaks.hide_icon" = "Скрыть иконку";
+"tweaks.circle_icon" = "Круглая иконка";
+"tweaks.corner_radius" = "Радиус углов";
+"tweaks.corner_radius.msg" = "От 0 до 24 пт или сброс к значению iOS.";
+"tweaks.pt_fmt" = "%g пт";
+
+"tweaks.sec.quick_actions" = "Быстрые действия";
+"tweaks.quick_actions.footer" = "Удерживайте иконку приложения и выберите «iOs20sS · Storage».";
+"tweaks.storage_menu" = "Меню хранилища";
+
+/* Style Tab */
+"style.sec.status_bar" = "Строка состояния";
+"style.indicators" = "Индикаторы";
+"style.indicators.footer_global" = "Иконки отображаются, когда активны в iOS.";
+"style.indicators.footer_app" = "Действует только для этого приложения.";
+"style.sec.duo" = "Duo 3-в-1";
+"style.duo.row" = "Иконка Duo 3-в-1";
+"style.duo.footer" = "Кольцо батареи, значок Wi-Fi/сети, точка VPN и проценты в одном индикаторе.";
+"style.duo.enable" = "Включить Duo 3-в-1";
+"style.duo.hide_native" = "Скрыть системные иконки";
+"style.duo.show_percent" = "Показывать % батареи";
+"style.duo.charging_pulse" = "Пульсация при зарядке";
+"style.duo.appearance_footer" = "Авто: зелёный при зарядке, жёлтый в режиме энергосбережения, красный при 20% и ниже.";
+
+"style.sec.motion" = "Анимация";
+"style.motion.footer" = "Скорость RGB задаёт интервал обновления (0,04–0,30 с, по умолчанию 0,12 с). Меньше — быстрее; меняется без респринга.";
+"style.smooth_fades" = "Плавные переходы";
+"style.net_pulse" = "Пульсация активности сети";
+"style.live_speed" = "Скорость сети";
+"style.rgb_speed" = "Скорость RGB";
+"style.rgb_speed.slow" = "Медленная";
+"style.rgb_speed.normal" = "Обычная";
+"style.rgb_speed.fast" = "Быстрая";
+"style.rgb_speed.custom" = "Свой интервал…";
+"style.rgb_speed.msg" = "Выберите скорость анимации или задайте интервал от 0,04 до 0,30 с.";
+"style.rgb_speed.custom_title" = "Скорость RGB (с)";
+"style.rgb_speed.custom_msg" = "От 0,04 (быстрее) до 0,30 (медленнее). По умолчанию 0,12.";
+
+"style.sec.fonts" = "Шрифты";
+"style.font" = "Шрифт";
+"style.fonts.footer" = "Применяется глобально. Для отдельных приложений — во вкладке «Приложения».";
+
+"style.sec.sound" = "Звук";
+"style.sec.appearance" = "Оформление";
+"style.sec.custom_icon" = "Своя иконка";
+"style.style_vpn" = "Оформление VPN";
+"style.color" = "Цвет";
+"style.color_picker" = "Палитра цветов";
+"style.enter_hex" = "Ввести HEX";
+"style.hex" = "HEX";
+"style.rgb_mode" = "Режим RGB";
+"style.scale" = "Масштаб";
+"style.scale.title" = "Масштаб, %";
+"style.offset_x" = "Смещение X";
+"style.offset_x.title" = "Смещение X, пт";
+"style.offset_y" = "Смещение Y";
+"style.offset_y.title" = "Смещение Y, пт";
+"style.carrier_name" = "Имя оператора";
+"style.carrier_name.msg" = "До 24 символов. Оставьте пустым, чтобы вернуть имя из iOS.";
+"style.carrier_name.placeholder" = "По умолчанию";
+"style.pick_logo" = "Выбрать логотип…";
+"style.pick_image" = "Выбрать изображение…";
+"style.remove_logo" = "Убрать логотип";
+"style.reset_icon" = "Сбросить иконку";
+
+/* Settings Tab */
+"settings.sec.backup" = "Резервные копии";
+"settings.backup.footer" = "Копия автоматически сохраняется в Application Support.";
+"settings.backup.save" = "Сохранить копию";
+"settings.backup.restore" = "Восстановить копию";
+"settings.backup.export" = "Экспорт в Файлы";
+"settings.backup.import" = "Импорт из Файлов";
+"settings.sec.system" = "Система";
+"settings.sec.reset" = "Сброс";
+"settings.reset.global" = "Сбросить глобальные настройки";
+"settings.reset.apps" = "Сбросить все приложения";
+"settings.reset.all" = "Сбросить всё";
+"settings.sec.about" = "О программе";
+"settings.about.author" = "Автор";
+"settings.about.version" = "Версия";
+"settings.about.target" = "Платформа";
+"settings.about.modules" = "Модули";
+"settings.about.modules_value" = "iOs20sS · Fonts · Alarm";
+
+/* Backups */
+"backup.saved" = "Копия сохранена (настройки, оператор, иконки, правила приложений и шрифты).";
+"backup.save_failed" = "Не удалось сохранить резервную копию.";
+"backup.none" = "Локальная резервная копия пока не создана.";
+"backup.restored" = "Настройки восстановлены из локальной копии.";
+"backup.restore_failed" = "Не удалось восстановить резервную копию.";
+"backup.restore_confirm_title" = "Восстановить копию?";
+"backup.restore_confirm_msg" = "Текущие настройки и шрифты будут заменены сохранённой локальной копией.";
+"backup.restore_confirm_action" = "Восстановить";
+"backup.export_failed" = "Не удалось экспортировать резервную копию.";
+"backup.imported" = "Резервная копия импортирована.";
+"backup.import_failed" = "Не удалось импортировать резервную копию.";
+"backup.import_confirm_title" = "Импортировать копию?";
+"backup.import_confirm_msg" = "Текущие настройки будут заменены данными из файла.";
+"backup.import_confirm_msg_fonts" = "Текущие настройки и шрифты будут заменены данными из файла.";
+"backup.import_meta_version" = "Версия приложения: %@";
+"backup.import_meta_date" = "Создана: %@";
+"backup.import_confirm_action" = "Импортировать";
+"backup.invalid" = "Некорректный файл резервной копии iOs20sS.";
+"backup.too_large" = "Файл копии слишком большой (максимум 32 МБ).";
+"backup.invalid_font_data" = "В копии повреждённые или слишком большие данные шрифта (максимум 16 МБ).";
+
+/* Dialogs & Errors */
+"respring.title" = "Сделать респринг?";
+"respring.msg" = "Перезапустит SpringBoard, чтобы применить изменения экрана «Домой».";
+"reset.duo.title" = "Сбросить Duo 3-в-1?";
+"reset.duo.msg" = "Все настройки иконки Duo 3-в-1 (цвет, RGB, масштаб, смещения, переключатели) будут сброшены.";
+"reset.duo.failed" = "Не удалось сбросить настройки Duo 3-в-1.";
+"reset.ind.title" = "Сбросить «%@»?";
+"reset.ind.msg" = "Цвет, RGB, масштаб, смещения и своя иконка для этого индикатора будут сброшены.";
+"reset.ind.failed" = "Не удалось сбросить настройки индикатора.";
+"reset.global.title" = "Сбросить глобальные настройки?";
+"reset.global.msg" = "Глобальные настройки строки состояния, будильника и шрифтов будут сброшены. Настройки приложений сохранятся.";
+"reset.global.failed" = "Не удалось сбросить глобальные настройки.";
+"reset.apps.title" = "Сбросить настройки всех приложений?";
+"reset.apps.msg" = "Индивидуальные настройки строки состояния и шрифтов будут удалены. Глобальные настройки сохранятся.";
+"reset.apps.failed" = "Не удалось сбросить настройки приложений.";
+"reset.all.title" = "Сбросить все настройки?";
+"reset.all.msg" = "Твик выключится. Все глобальные и индивидуальные настройки, иконки и шрифты будут удалены.";
+"reset.all.failed" = "Не удалось сбросить настройки.";
+
+"err.save_tweak" = "Не удалось сохранить настройки твика.";
+"err.range_fmt" = "От %g до %g";
+"err.invalid_number" = "Введите число в указанном диапазоне.";
+"err.invalid_opt_pos" = "Введите 0 (выкл.) или число от %d до %d.";
+"err.invalid_opt" = "Введите число от %d до %d.";
+"err.invalid_hex" = "Введите шесть шестнадцатеричных цифр.";
+"err.invalid_image" = "Выберите изображение PNG или JPEG до 12 МБ и 4096 × 4096 пикселей.";
+
+/* Fonts */
+"fonts.title" = "Шрифты";
+"fonts.preset.system" = "Системный";
+"fonts.preset.rounded" = "Округлый";
+"fonts.preset.serif" = "С засечками";
+"fonts.preset.monospaced" = "Моноширинный";
+"fonts.preset.quicksand" = "Quicksand";
+"fonts.preset.custom" = "Импортированный";
+"fonts.sec.presets" = "Пресеты";
+"fonts.sec.custom" = "Свой шрифт";
+"fonts.presets.footer" = "Применяется в UIKit-приложениях. Для кириллицы Quicksand использует Nunito. Перезапустите приложения для обновления.";
+"fonts.custom.footer" = "TTF или OTF до 16 МБ.";
+"fonts.import" = "Импортировать TTF / OTF…";
+"fonts.remove" = "Удалить шрифт";
+"fonts.sample" = "Abc 123 · Привет, мир!";
+"fonts.err.title" = "Шрифт";
+"fonts.err.save" = "Не удалось сохранить настройки шрифта.";
+"fonts.err.invalid" = "Выберите корректный файл TTF или OTF до 16 МБ.";
+
+/* Apps Tab */
+"apps.springboard" = "Экран «Домой» (SpringBoard)";
+"apps.search_placeholder" = "Поиск по имени или Bundle ID";
+"apps.sec.configured" = "Настроено";
+"apps.sec.add" = "Добавить приложение";
+"apps.footer.inherit" = "Незаданные параметры наследуются из глобальных настроек.";
+"apps.add_bundle" = "Добавить по Bundle ID";
+"apps.reset_all" = "Сбросить все приложения";
+"apps.summary.status_bar" = "Строка состояния";
+"apps.summary.name" = "Имя: %@";
+"apps.summary.font" = "Шрифт: %@";
+"apps.prompt_bundle.title" = "Bundle ID";
+"apps.prompt_bundle.msg" = "Например: com.apple.mobilesafari или com.apple.Preferences";
+"apps.prompt_bundle.open" = "Открыть";
+"apps.err.invalid_bundle" = "Введите корректный Bundle ID.";
+
+"app_detail.sec.status_bar" = "Строка состояния";
+"app_detail.sec.icon_font" = "Иконка и шрифт";
+"app_detail.sec.notif" = "Уведомления и тихие часы";
+"app_detail.sec.actions" = "Действия и инфо";
+"app_detail.footer.bundle" = "Bundle ID: %@";
+"app_detail.footer.icon_font" = "Закройте и заново откройте приложение для применения шрифта. Для переименования иконки может потребоваться респринг.";
+"app_detail.footer.notif" = "Фильтр чатов ищет ключевые слова через запятую в заголовке, подзаголовке, тексте или thread ID. Если пусто — глушатся все чаты в тихие часы.";
+"app_detail.footer.quiet_window" = "Активное окно: %@ – %@";
+"app_detail.footer.quiet_overnight" = "Активное окно: %@ – %@ (через полночь)";
+"app_detail.rename_icon" = "Переименовать иконку";
+"app_detail.rename_icon.msg" = "Оставьте пустым, чтобы вернуть стандартное название.";
+"app_detail.dnd" = "Не беспокоить";
+"app_detail.quiet_hours" = "Тихие часы";
+"app_detail.quiet_start" = "Начало";
+"app_detail.quiet_end" = "Конец";
+"app_detail.chat_filter" = "Фильтр чатов";
+"app_detail.all_chats" = "Все чаты";
+"app_detail.info_schemes" = "Инфо и URL-схемы";
+"app_detail.cold_start" = "Холодный запуск";
+"app_detail.cold_start.detail" = "Стоп · Кэш · Запуск";
+"app_detail.cold_start.failed" = "Не удалось выполнить холодный запуск.";
+"app_detail.reset_app" = "Сбросить настройки приложения";
+"app_detail.reset_app.title" = "Сбросить «%@»?";
+"app_detail.reset_app.msg" = "Все индивидуальные настройки строки состояния и шрифта для этого приложения будут удалены.";
+"app_detail.enabled_for" = "iOs20sS для %@";
+"app_detail.font_for" = "Шрифт для %@";
+"app_detail.err.save" = "Не удалось сохранить настройки.";
+"app_detail.time.overnight" = "Через полночь (%@ – %@)";
+"app_detail.time.window" = "Интервал: %@ – %@";
+
+/* Info Tab */
+"info.app_fallback" = "О приложении";
+"info.sec.app" = "Приложение";
+"info.footer.copy" = "Нажмите на строку, чтобы скопировать значение.";
+"info.bundle_id" = "Bundle ID";
+"info.version" = "Версия";
+"info.build" = "Сборка";
+"info.min_ios" = "Мин. iOS";
+"info.sdk_name" = "SDK";
+"info.sdk_build" = "Сборка SDK";
+"info.platform_name" = "Платформа";
+"info.platform_build" = "Сборка платформы";
+"info.executable" = "Исполняемый файл";
+"info.arch" = "Архитектура";
+"info.bundle_path" = "Путь к пакету";
+"info.url_schemes" = "URL-схемы (%d)";
+"info.query_schemes" = "Query-схемы (%d)";
+"info.sec.device" = "Устройство";
+"info.device" = "Модель";
+"info.ios_version" = "Версия iOS";
+"info.uptime" = "Время работы";
+"info.uptime_dhm" = "%d д %d ч %d м";
+"info.uptime_hm" = "%d ч %d м";
+"info.uptime_m" = "%d м";
+"info.thermal" = "Температура";
+"info.thermal.nominal" = "Норма";
+"info.thermal.fair" = "Умеренная";
+"info.thermal.serious" = "Высокая";
+"info.thermal.critical" = "Критическая";
+"info.low_power" = "Энергосбережение";
+"info.battery" = "Батарея";
+"info.battery.charging" = "Заряжается";
+"info.battery.full" = "Заряжена";
+"info.battery.unplugged" = "От батареи";
+"info.jb_root" = "Корень джейлбрейка";
+"info.jb_active" = "/var/jb (активен)";
+"info.jb_missing" = "Не найден";
+"info.master" = "Основной переключатель";
+"info.overrides" = "Переопределений";
+"info.renamed_icons" = "Переименовано иконок";
+"info.active_font" = "Активный шрифт";
+"info.modules" = "Модули";

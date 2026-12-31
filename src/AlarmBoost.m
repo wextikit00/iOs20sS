@@ -310,9 +310,7 @@ static void releaseAlarmPlayer(AVPlayer *player) {
 }
 
 static void applyBoostToPlayer(AVPlayer *player, BOOL raiseVolume) {
-    BOOL enabled = readBoostSetting();
-    atomic_store_explicit(&boostEnabled, enabled, memory_order_relaxed);
-    if (!enabled || !isAlarmPlayer(player)) return;
+    if (!atomic_load_explicit(&boostEnabled, memory_order_relaxed) || !isAlarmPlayer(player)) return;
 
     os_unfair_lock_lock(&stateLock);
     [activeAlarmPlayers addObject:player];

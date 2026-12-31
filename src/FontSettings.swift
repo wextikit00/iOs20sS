@@ -7,12 +7,12 @@ enum FontPreset: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .system: return "System"
-        case .rounded: return "Rounded"
-        case .serif: return "Serif"
-        case .monospaced: return "Monospaced"
-        case .quicksand: return "Quicksand"
-        case .custom: return "Imported"
+        case .system: return L10n.tr("fonts.preset.system")
+        case .rounded: return L10n.tr("fonts.preset.rounded")
+        case .serif: return L10n.tr("fonts.preset.serif")
+        case .monospaced: return L10n.tr("fonts.preset.monospaced")
+        case .quicksand: return L10n.tr("fonts.preset.quicksand")
+        case .custom: return L10n.tr("fonts.preset.custom")
         }
     }
 
@@ -132,39 +132,47 @@ final class FontStore {
 
     func reset() throws { try save([:]) }
 
+    private static let backupQueue = DispatchQueue(label: "com.meow.ios20ss.font-backup", qos: .utility)
+
     private func save(_ result: [String: Any]) throws {
         let data = try PropertyListSerialization.data(fromPropertyList: result, format: .binary, options: 0)
         try data.write(to: Self.file, options: .atomic)
-        let dir = Self.backupFile.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? data.write(to: Self.backupFile, options: .atomic)
         values = result
         let name = CFNotificationName(rawValue: "com.meow.ios20ss.font-changed" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+        Self.backupQueue.async {
+            let dir = Self.backupFile.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: Self.backupFile, options: .atomic)
+        }
     }
 }
 
 final class FontSettingsController: UITableViewController, UIDocumentPickerDelegate {
     private let store = FontStore()
     private let presets = FontPreset.allCases.filter { $0 != .custom }
-    private var quicksandBase: CGFont?
-    private var nunitoName: String?
+    private static var cachedQuicksandBase: CGFont?
+    private static var cachedNunitoName: String?
+    private static var bundledLoaded = false
     private var importedCGFont: CGFont?
 
     init() {
         super.init(style: .insetGrouped)
-        title = "Fonts"
+        title = L10n.tr("fonts.title")
         loadPreviewFonts()
     }
 
     private func loadPreviewFonts() {
-        if let provider = CGDataProvider(filename: "/var/jb/Library/iOs20sSFonts/Quicksand.ttf") {
-            quicksandBase = CGFont(provider)
-        }
-        let nunitoURL = URL(fileURLWithPath: "/var/jb/Library/iOs20sSFonts/Nunito.ttf")
-        if let provider = CGDataProvider(filename: nunitoURL.path), let font = CGFont(provider) {
-            CTFontManagerRegisterFontsForURL(nunitoURL as CFURL, .process, nil)
-            nunitoName = font.postScriptName as String?
+        if !Self.bundledLoaded {
+            Self.bundledLoaded = true
+            if let provider = CGDataProvider(filename: "/var/jb/Library/iOs20sSFonts/Quicksand.ttf") {
+                Self.cachedQuicksandBase = CGFont(provider)
+            }
+            let nunitoURL = URL(fileURLWithPath: "/var/jb/Library/iOs20sSFonts/Nunito.ttf")
+            if let provider = CGDataProvider(filename: nunitoURL.path), let font = CGFont(provider) {
+                CTFontManagerRegisterFontsForURL(nunitoURL as CFURL, .process, nil)
+                Self.cachedNunitoName = font.postScriptName as String?
+            }
         }
         if let data = store.rawValues()["fontData"] as? Data,
            let provider = CGDataProvider(data: data as CFData) {
@@ -183,11 +191,11 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
             }
             return .systemFont(ofSize: size)
         case .quicksand:
-            guard let cg = quicksandBase else { return .systemFont(ofSize: size) }
+            guard let cg = Self.cachedQuicksandBase else { return .systemFont(ofSize: size) }
             var attrs: [CFString: Any] = [
                 kCTFontVariationAttribute: [0x77676874: 500.0]
             ]
-            if let nunitoName {
+            if let nunitoName = Self.cachedNunitoName {
                 let fbDesc = CTFontDescriptorCreateWithAttributes([
                     kCTFontNameAttribute: nunitoName,
                     kCTFontVariationAttribute: [0x77676874: 500.0]
@@ -218,12 +226,11 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? "Presets" : "Custom Font"
+        section == 0 ? L10n.tr("fonts.sec.presets") : L10n.tr("fonts.sec.custom")
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        section == 0 ? "Applies across UIKit apps. Quicksand falls back to Nunito for Cyrillic. Reopen running apps to refresh."
-            : "TTF or OTF up to 16 MB."
+        section == 0 ? L10n.tr("fonts.presets.footer") : L10n.tr("fonts.custom.footer")
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
@@ -234,20 +241,20 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
             let item = presets[path.row]
             cell.textLabel?.text = item.title
             cell.textLabel?.font = previewFont(for: item, size: 17)
-            cell.detailTextLabel?.text = "Abc 123 · Привет, мир!"
+            cell.detailTextLabel?.text = L10n.tr("fonts.sample")
             cell.detailTextLabel?.font = previewFont(for: item, size: 13)
             cell.accessoryType = item == store.preset ? .checkmark : .none
         } else if path.row == 0 {
-            cell.textLabel?.text = "Import TTF / OTF…"
+            cell.textLabel?.text = L10n.tr("fonts.import")
             cell.textLabel?.textColor = view.tintColor
         } else if path.row == 1 {
             cell.textLabel?.text = store.importedName
             cell.textLabel?.font = previewFont(for: .custom, size: 17)
-            cell.detailTextLabel?.text = "Abc 123 · Привет, мир!"
+            cell.detailTextLabel?.text = L10n.tr("fonts.sample")
             cell.detailTextLabel?.font = previewFont(for: .custom, size: 13)
             cell.accessoryType = store.preset == .custom ? .checkmark : .none
         } else {
-            cell.textLabel?.text = "Remove Font"
+            cell.textLabel?.text = L10n.tr("fonts.remove")
             cell.textLabel?.textColor = .systemRed
         }
         return cell
@@ -271,8 +278,8 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
     }
 
     private func showError(_ message: String) {
-        let alert = UIAlertController(title: "Font", message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        let alert = UIAlertController(title: L10n.tr("fonts.err.title"), message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L10n.tr("common.ok"), style: .cancel))
         present(alert, animated: true)
     }
 
@@ -280,7 +287,7 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
         do {
             try body()
             tableView.reloadData()
-        } catch { showError("Failed to save font settings.") }
+        } catch { showError(L10n.tr("fonts.err.save")) }
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -292,7 +299,7 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
               let data = try? Data(contentsOf: url, options: .mappedIfSafe), data.count <= FontStore.maxBytes,
               let provider = CGDataProvider(data: data as CFData), let font = CGFont(provider),
               let name = (font.fullName ?? font.postScriptName) as String? else {
-            showError("Choose a valid TTF or OTF font file up to 16 MB.")
+            showError(L10n.tr("fonts.err.invalid"))
             return
         }
         importedCGFont = font

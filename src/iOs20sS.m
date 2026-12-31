@@ -53,13 +53,21 @@
 @property(nonatomic) UIImageView *replacement;
 @property(nonatomic) CALayer *oldMask;
 @property(nonatomic) CALayer *emptyMask;
-@property(nonatomic) NSDictionary<NSString *, id> *originalColors;
-@property(nonatomic) NSDictionary<NSString *, UIColor *> *appliedColors;
+@property(nonatomic) NSMutableDictionary<NSString *, id> *originalColors;
+@property(nonatomic) NSMutableDictionary<NSString *, UIColor *> *appliedColors;
 @property(nonatomic) CGAffineTransform originalTransform;
 @property(nonatomic) CGAffineTransform appliedTransform;
 @property(nonatomic) BOOL transformed;
+@property(nonatomic) BOOL isBatteryView;
 @end
 @implementation I20IconState
+- (instancetype)init {
+    if ((self = [super init])) {
+        _originalColors = [NSMutableDictionary dictionary];
+        _appliedColors = [NSMutableDictionary dictionary];
+    }
+    return self;
+}
 - (void)dealloc { [_replacement removeFromSuperview]; }
 @end
 
@@ -99,7 +107,9 @@
 
 static NSDictionary *globalPreferences;
 static NSDictionary<NSString *, UIImage *> *globalImages;
+static NSDictionary<NSString *, NSData *> *globalImageData;
 static NSDictionary<NSString *, UIColor *> *globalColors;
+static NSDictionary<NSString *, NSArray<NSString *> *> *iconKeyNames;
 static NSDictionary<NSString *, NSDictionary *> *appOverrides;
 static NSMutableDictionary<NSString *, NSDictionary *> *mergedPrefsCache;
 static NSMutableDictionary<NSString *, NSDictionary<NSString *, UIImage *> *> *mergedImagesCache;
@@ -110,6 +120,9 @@ static NSDictionary<NSString *, UIImage *> *images;
 static NSDictionary<NSString *, UIColor *> *iconColors;
 static NSHashTable<UIView *> *bars;
 static NSTimer *rgbTimer;
+static double currentRGBInterval;
+static double rgbPhase;
+static CFTimeInterval lastRGBTickTime;
 static NSTimer *netTimer;
 static uint64_t lastNetBytes;
 static CFTimeInterval lastNetSampleTime;
@@ -119,6 +132,9 @@ static UIColor *currentRainbowColor;
 static BOOL inDecorate;
 static char barStateKey;
 static NSString *const NetPulseKey = @"com.meow.ios20ss.net-pulse";
+static BOOL screenBlanked;
+static NSMutableSet<UIView *> *reusableUpdatedViews;
+static NSMutableSet<UILabel *> *reusableBatteryLabels;
 static void (*originalLayout)(UIView *, SEL);
 static void (*originalMoveToWindow)(UIView *, SEL);
 static void (*originalUpdateData)(UIView *, SEL, id);
@@ -132,13 +148,55 @@ static double number(NSString *key, double min, double max) {
     return isfinite(value) ? fmin(max, fmax(min, value)) : [I20Default(key) doubleValue];
 }
 
+static NSArray<NSString *> *keysForIcon(NSString *key) {
+    if (!key) return nil;
+    if (!iconKeyNames) {
+        NSMutableDictionary *map = [NSMutableDictionary dictionaryWithCapacity:15];
+        for (NSArray<NSString *> *entry in I20Icons()) {
+            NSString *k = entry[0];
+            map[k] = @[
+                [k stringByAppendingString:@"RGB"],
+                [k stringByAppendingString:@"Scale"],
+                [k stringByAppendingString:@"X"],
+                [k stringByAppendingString:@"Y"],
+                [k stringByAppendingString:@"Color"],
+                I20ImageKey(k)
+            ];
+        }
+        map[@"Duo"] = @[@"DuoRGB", @"DuoScale", @"DuoX", @"DuoY", @"DuoColor", @"DuoImageData"];
+        iconKeyNames = map;
+    }
+    return iconKeyNames[key];
+}
+
 static BOOL rgbEnabled(NSString *key) {
-    return I20SupportsRGB(key) && [setting([key stringByAppendingString:@"RGB"]) boolValue];
+    NSArray<NSString *> *names = keysForIcon(key);
+    return names && [setting(names[0]) boolValue];
+}
+
+static double rgbSpeedInterval(void) {
+    id val = globalPreferences[@"RGBSpeed"];
+    double interval = [val respondsToSelector:@selector(doubleValue)] ? [val doubleValue] : 0.12;
+    return isfinite(interval) ? fmin(0.30, fmax(0.04, interval)) : 0.12;
+}
+
+static UIColor *advanceRainbowColor(double interval) {
+    CFTimeInterval now = CACurrentMediaTime();
+    if (lastRGBTickTime <= 0.0) {
+        rgbPhase = fmod(now, 4.5) / 4.5;
+    } else {
+        double dt = fmin(0.5, fmax(0.0, now - lastRGBTickTime));
+        double cycleDuration = 4.5 * (interval / 0.12);
+        rgbPhase = fmod(rgbPhase + dt / cycleDuration, 1.0);
+    }
+    lastRGBTickTime = now;
+    currentRainbowColor = [UIColor colorWithHue:rgbPhase saturation:0.84 brightness:1 alpha:1];
+    return currentRainbowColor;
 }
 
 static UIColor *rainbowColor(void) {
     if (!currentRainbowColor) {
-        currentRainbowColor = [UIColor colorWithHue:fmod(CACurrentMediaTime(), 4.5) / 4.5 saturation:0.84 brightness:1 alpha:1];
+        currentRainbowColor = advanceRainbowColor(rgbSpeedInterval());
     }
     return currentRainbowColor;
 }
@@ -148,91 +206,113 @@ static UIColor *iconColor(NSString *key) {
 }
 
 static BOOL hasIconStyle(NSString *key) {
-    return images[key] || iconColors[key] || rgbEnabled(key) ||
-        number([key stringByAppendingString:@"Scale"], 50, 180) != 100 ||
-        number([key stringByAppendingString:@"X"], -35, 35) != 0 ||
-        number([key stringByAppendingString:@"Y"], -12, 12) != 0;
+    NSArray<NSString *> *names = keysForIcon(key);
+    if (!names) return NO;
+    return images[key] || iconColors[key] || [setting(names[0]) boolValue] ||
+        number(names[1], 50, 180) != 100 ||
+        number(names[2], -35, 35) != 0 ||
+        number(names[3], -12, 12) != 0;
 }
 
 static NSString *iconKey(NSString *identifier, UIView *view) {
-    NSString *clsLower = NSStringFromClass(view.class).lowercaseString;
-    NSString *idLower = identifier.lowercaseString;
     BOOL isLabel = [view isKindOfClass:UILabel.class];
-    if ([clsLower containsString:@"wifisignal"] ||
-        ([idLower hasPrefix:@"_uistatusbarwifiitem"] && !isLabel &&
-         ([idLower containsString:@"signal"] || [idLower containsString:@"icon"] || [idLower isEqualToString:@"_uistatusbarwifiitem"]))) {
+    NSString *clsName = NSStringFromClass(view.class);
+    if ([clsName rangeOfString:@"wifisignal" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+        (!isLabel &&
+         [identifier rangeOfString:@"_uistatusbarwifiitem" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound &&
+         ([identifier rangeOfString:@"signal" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+          [identifier rangeOfString:@"icon" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+          [identifier caseInsensitiveCompare:@"_UIStatusBarWifiItem"] == NSOrderedSame))) {
         return @"WiFi";
     }
-    if (([clsLower containsString:@"cellular"] && [clsLower containsString:@"signal"]) ||
-        ([idLower hasPrefix:@"_uistatusbarcellular"] && !isLabel &&
-         ([idLower containsString:@"signal"] || [idLower containsString:@"bars"]))) {
+    if (([clsName rangeOfString:@"cellular" options:NSCaseInsensitiveSearch].location != NSNotFound &&
+         [clsName rangeOfString:@"signal" options:NSCaseInsensitiveSearch].location != NSNotFound) ||
+        (!isLabel &&
+         [identifier rangeOfString:@"_uistatusbarcellular" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound &&
+         ([identifier rangeOfString:@"signal" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+          [identifier rangeOfString:@"bars" options:NSCaseInsensitiveSearch].location != NSNotFound))) {
         return @"Cellular";
     }
-    if ([clsLower containsString:@"batteryview"] ||
-        ([idLower hasPrefix:@"_uistatusbarbatteryitem"] && !isLabel)) {
+    if ([clsName rangeOfString:@"batteryview" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+        (!isLabel &&
+         [identifier rangeOfString:@"_uistatusbarbatteryitem" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound)) {
         return @"Battery";
     }
     static NSDictionary *keys;
-    if (!keys) keys = @{
-        @"VPNItem": @"VPN", @"AirplaneModeItem": @"Airplane", @"QuietModeItem": @"Focus",
-        @"RotationLockItem": @"Rotation", @"AlarmItem": @"Alarm", @"LocationItem": @"Location",
-        @"AirPlayItem": @"AirPlay", @"CarPlayItem": @"CarPlay", @"TetheringItem": @"Hotspot"
-    };
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        keys = @{
+            @"VPNItem": @"VPN", @"AirplaneModeItem": @"Airplane", @"QuietModeItem": @"Focus",
+            @"RotationLockItem": @"Rotation", @"AlarmItem": @"Alarm", @"LocationItem": @"Location",
+            @"AirPlayItem": @"AirPlay", @"CarPlayItem": @"CarPlay", @"TetheringItem": @"Hotspot"
+        };
+    });
     if ([identifier hasPrefix:@"_UIStatusBarBluetoothItem"]) return @"Bluetooth";
     if ([identifier hasPrefix:@"_UIStatusBarTetheringItem"]) return @"Hotspot";
-    NSString *item = [identifier componentsSeparatedByString:@"."].firstObject;
     NSString *prefix = @"_UIStatusBarIndicator";
-    return [item hasPrefix:prefix] ? keys[[item substringFromIndex:prefix.length]] : nil;
+    if (![identifier hasPrefix:prefix]) return nil;
+    NSRange dot = [identifier rangeOfString:@"." options:0 range:NSMakeRange(prefix.length, identifier.length - prefix.length)];
+    NSString *item = dot.location != NSNotFound
+        ? [identifier substringWithRange:NSMakeRange(prefix.length, dot.location - prefix.length)]
+        : [identifier substringFromIndex:prefix.length];
+    return keys[item];
 }
 
-static SEL setterForProperty(NSString *property) {
-    if ([property isEqualToString:@"activeColor"]) return @selector(setActiveColor:);
-    if ([property isEqualToString:@"inactiveColor"]) return @selector(setInactiveColor:);
-    if ([property isEqualToString:@"fillColor"]) return @selector(setFillColor:);
-    if ([property isEqualToString:@"bodyColor"]) return @selector(setBodyColor:);
-    if ([property isEqualToString:@"pinColor"]) return @selector(setPinColor:);
-    if ([property isEqualToString:@"boltColor"]) return @selector(setBoltColor:);
-    if ([property isEqualToString:@"tintColor"]) return @selector(setTintColor:);
-    return NULL;
-}
+typedef struct {
+    __unsafe_unretained NSString *name;
+    SEL getter;
+    SEL setter;
+    BOOL nullable;
+    BOOL imageOrBatteryOnly;
+} ColorProp;
 
 static void recolor(I20IconState *state, UIColor *color) {
     UIView *view = state.view;
-    NSArray *properties = @[@"activeColor", @"inactiveColor", @"fillColor", @"bodyColor", @"pinColor", @"boltColor", @"tintColor"];
-    NSMutableDictionary *originals = [state.originalColors mutableCopy] ?: [NSMutableDictionary dictionary];
-    NSMutableDictionary *applied = [NSMutableDictionary dictionary];
-    BOOL isBatteryView = [NSStringFromClass(view.class).lowercaseString containsString:@"batteryview"];
+    static ColorProp props[7];
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        props[0] = (ColorProp){@"activeColor", @selector(activeColor), @selector(setActiveColor:), YES, NO};
+        props[1] = (ColorProp){@"inactiveColor", @selector(inactiveColor), @selector(setInactiveColor:), YES, NO};
+        props[2] = (ColorProp){@"fillColor", @selector(fillColor), @selector(setFillColor:), YES, NO};
+        props[3] = (ColorProp){@"bodyColor", @selector(bodyColor), @selector(setBodyColor:), YES, NO};
+        props[4] = (ColorProp){@"pinColor", @selector(pinColor), @selector(setPinColor:), YES, NO};
+        props[5] = (ColorProp){@"boltColor", @selector(boltColor), @selector(setBoltColor:), YES, NO};
+        props[6] = (ColorProp){@"tintColor", @selector(tintColor), @selector(setTintColor:), NO, YES};
+    });
+    NSMutableDictionary<NSString *, id> *originals = state.originalColors;
+    NSMutableDictionary<NSString *, UIColor *> *applied = state.appliedColors;
+    if (!color && originals.count == 0 && applied.count == 0) return;
+    BOOL isBatteryView = state.isBatteryView;
+    BOOL isImageView = [view isKindOfClass:UIImageView.class];
     BOOL changed = NO;
-    for (NSString *property in properties) {
-        if ([property isEqualToString:@"tintColor"] && ![view isKindOfClass:UIImageView.class] && !isBatteryView) continue;
-        SEL getter = NSSelectorFromString(property);
-        SEL setter = setterForProperty(property);
-        if (!setter || ![view respondsToSelector:getter] || ![view respondsToSelector:setter]) continue;
-        UIColor *current = [view valueForKey:property];
-        if (!current) {
-            BOOL nullableColorProp = [property isEqualToString:@"activeColor"] ||
-                                     [property isEqualToString:@"inactiveColor"] ||
-                                     [property isEqualToString:@"fillColor"] ||
-                                     [property isEqualToString:@"bodyColor"] ||
-                                     [property isEqualToString:@"pinColor"] ||
-                                     [property isEqualToString:@"boltColor"];
-            if (!color || !nullableColorProp) continue;
-        }
+    UIColor *inactiveTarget = nil;
+    for (int i = 0; i < 7; i++) {
+        ColorProp p = props[i];
+        if (p.imageOrBatteryOnly && !isImageView && !isBatteryView) continue;
+        if (![view respondsToSelector:p.getter] || ![view respondsToSelector:p.setter]) continue;
+        UIColor *current = ((UIColor *(*)(id, SEL))objc_msgSend)(view, p.getter);
+        if (!current && (!color || !p.nullable)) continue;
         if (color) {
-            if (!originals[property] || (current && ![current isEqual:state.appliedColors[property]])) {
-                originals[property] = current ?: (id)NSNull.null;
+            if (!originals[p.name] || (current && ![current isEqual:applied[p.name]])) {
+                originals[p.name] = current ?: (id)NSNull.null;
             }
-            UIColor *target = [property isEqualToString:@"inactiveColor"] ? [color colorWithAlphaComponent:0.27] : color;
+            UIColor *target = (i == 1)
+                ? (inactiveTarget ?: (inactiveTarget = [color colorWithAlphaComponent:0.27]))
+                : color;
             if (![current isEqual:target]) {
-                [view setValue:target forKey:property];
+                ((void (*)(id, SEL, UIColor *))objc_msgSend)(view, p.setter, target);
                 changed = YES;
             }
-            applied[property] = target;
-        } else if ([current isEqual:state.appliedColors[property]] && originals[property]) {
-            id original = originals[property];
-            [view setValue:original == NSNull.null ? nil : original forKey:property];
+            applied[p.name] = target;
+        } else if (applied[p.name] && [current isEqual:applied[p.name]] && originals[p.name]) {
+            id original = originals[p.name];
+            ((void (*)(id, SEL, UIColor *))objc_msgSend)(view, p.setter, original == NSNull.null ? nil : original);
             changed = YES;
         }
+    }
+    if (!color) {
+        [originals removeAllObjects];
+        [applied removeAllObjects];
     }
     if (changed) {
         if (isBatteryView) {
@@ -242,8 +322,6 @@ static void recolor(I20IconState *state, UIColor *color) {
             if ([view respondsToSelector:@selector(_colorsDidChange)]) [view _colorsDidChange];
         }
     }
-    state.originalColors = color ? originals : nil;
-    state.appliedColors = color ? applied : nil;
 }
 
 static void updateIcon(I20IconState *state, NSString *key, UIView *foreground) {
@@ -281,10 +359,12 @@ static void updateIcon(I20IconState *state, NSString *key, UIView *foreground) {
         if (state.replacement.image != art) state.replacement.image = art;
         state.replacement.tintColor = color;
         CGRect rect = [view convertRect:view.bounds toView:foreground];
-        state.replacement.bounds = CGRectMake(0, 0, MAX(12, rect.size.width) * scale, MAX(11, rect.size.height) * scale);
-        state.replacement.center = CGPointMake(CGRectGetMidX(rect) + x, CGRectGetMidY(rect) + y);
-        state.replacement.alpha = view.alpha;
-        state.replacement.hidden = view.hidden;
+        CGRect nb = CGRectMake(0, 0, MAX(12, rect.size.width) * scale, MAX(11, rect.size.height) * scale);
+        CGPoint nc = CGPointMake(CGRectGetMidX(rect) + x, CGRectGetMidY(rect) + y);
+        if (!CGRectEqualToRect(state.replacement.bounds, nb)) state.replacement.bounds = nb;
+        if (!CGPointEqualToPoint(state.replacement.center, nc)) state.replacement.center = nc;
+        if (state.replacement.alpha != view.alpha) state.replacement.alpha = view.alpha;
+        if (state.replacement.hidden != view.hidden) state.replacement.hidden = view.hidden;
         recolor(state, nil);
         return;
     }
@@ -327,19 +407,22 @@ static BOOL visible(UIView *view, UIView *foreground) {
 
 static BOOL isBatteryLabel(NSString *identifier, UIView *view) {
     return [view isKindOfClass:UILabel.class] &&
-        [identifier.lowercaseString hasPrefix:@"_uistatusbarbatteryitem"];
+        [identifier rangeOfString:@"_uistatusbarbatteryitem" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound;
 }
 
 static void updateBatteryLabels(I20BarState *state, NSSet<UILabel *> *labels, UIColor *color) {
-    for (UILabel *label in state.batteryLabels.keyEnumerator.allObjects) {
-        if (![labels containsObject:label] || !color) {
-            UIColor *applied = [state.appliedBatteryLabelColors objectForKey:label];
-            id original = [state.batteryLabels objectForKey:label];
-            if (applied && [label.textColor isEqual:applied]) {
-                label.textColor = original == NSNull.null ? nil : original;
+    if (state.batteryLabels.count == 0 && labels.count == 0) return;
+    if (state.batteryLabels.count > 0) {
+        for (UILabel *label in state.batteryLabels.keyEnumerator.allObjects) {
+            if (![labels containsObject:label] || !color) {
+                UIColor *applied = [state.appliedBatteryLabelColors objectForKey:label];
+                id original = [state.batteryLabels objectForKey:label];
+                if (applied && [label.textColor isEqual:applied]) {
+                    label.textColor = original == NSNull.null ? nil : original;
+                }
+                [state.batteryLabels removeObjectForKey:label];
+                [state.appliedBatteryLabelColors removeObjectForKey:label];
             }
-            [state.batteryLabels removeObjectForKey:label];
-            [state.appliedBatteryLabelColors removeObjectForKey:label];
         }
     }
     if (!color) return;
@@ -429,11 +512,11 @@ static void updateNetworkVisuals(void) {
     BOOL pulseEnabled = [globalPreferences[@"NetworkPulse"] boolValue];
     BOOL speedEnabled = [globalPreferences[@"ShowNetworkSpeed"] boolValue];
     BOOL activeTraffic = pulseEnabled && currentNetBPS >= 1024.0;
-    for (UIView *bar in bars.allObjects) {
+    for (UIView *bar in bars) {
         if (!bar.window) continue;
         I20BarState *state = objc_getAssociatedObject(bar, &barStateKey);
         if (!state) continue;
-        for (UIView *view in state.icons.keyEnumerator.allObjects) {
+        for (UIView *view in state.icons) {
             I20IconState *icon = [state.icons objectForKey:view];
             if ([icon.key isEqualToString:@"WiFi"] || [icon.key isEqualToString:@"Cellular"]) {
                 CALayer *target = icon.replacement.superview ? icon.replacement.layer : view.layer;
@@ -474,6 +557,7 @@ static void updateNetworkTimer(void) {
     lastNetBytes = interfaceBytes();
     lastNetSampleTime = CACurrentMediaTime();
     netTimer = [NSTimer timerWithTimeInterval:1.5 repeats:YES block:^(__unused NSTimer *timer) {
+        if (screenBlanked) return;
         CFTimeInterval now = CACurrentMediaTime();
         uint64_t bytes = interfaceBytes();
         CFTimeInterval dt = now - lastNetSampleTime;
@@ -487,7 +571,7 @@ static void updateNetworkTimer(void) {
         currentSpeedText = formatSpeed(currentNetBPS);
         updateNetworkVisuals();
     }];
-    netTimer.tolerance = 0.25;
+    netTimer.tolerance = 0.35;
     [NSRunLoop.mainRunLoop addTimer:netTimer forMode:NSRunLoopCommonModes];
 }
 
@@ -565,11 +649,16 @@ static void applyVPNColor(I20BarState *state, UIColor *color) {
 }
 
 static NSString *activeBundleIdentifier(void) {
+    static SEL frontSel;
+    static SEL bundleSel;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        frontSel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
+        bundleSel = NSSelectorFromString(@"bundleIdentifier");
+    });
     id app = UIApplication.sharedApplication;
-    SEL frontSel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
     if ([app respondsToSelector:frontSel]) {
         id frontApp = ((id (*)(id, SEL))objc_msgSend)(app, frontSel);
-        SEL bundleSel = NSSelectorFromString(@"bundleIdentifier");
         if (frontApp && [frontApp respondsToSelector:bundleSel]) {
             id bid = ((id (*)(id, SEL))objc_msgSend)(frontApp, bundleSel);
             if ([bid isKindOfClass:NSString.class] && [bid length] > 0) return bid;
@@ -628,50 +717,75 @@ static void activateBundle(NSString *bundleID) {
 }
 
 static void startRGB(void) {
-    if (rgbTimer) return;
-    currentRainbowColor = [UIColor colorWithHue:fmod(CACurrentMediaTime(), 4.5) / 4.5 saturation:0.84 brightness:1 alpha:1];
-    rgbTimer = [NSTimer timerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *timer) {
+    double interval = rgbSpeedInterval();
+    if (rgbTimer) {
+        if (fabs(currentRGBInterval - interval) < 0.001) return;
+        [rgbTimer invalidate];
+        rgbTimer = nil;
+    }
+    if (bars.count == 0) return;
+    currentRGBInterval = interval;
+    currentRainbowColor = advanceRainbowColor(interval);
+    rgbTimer = [NSTimer timerWithTimeInterval:interval repeats:YES block:^(NSTimer *timer) {
+        if (screenBlanked) {
+            lastRGBTickTime = 0.0;
+            return;
+        }
+        if (bars.count == 0) {
+            [timer invalidate];
+            rgbTimer = nil;
+            currentRGBInterval = 0.0;
+            lastRGBTickTime = 0.0;
+            currentRainbowColor = nil;
+            return;
+        }
         BOOL active = NO;
-        currentRainbowColor = [UIColor colorWithHue:fmod(CACurrentMediaTime(), 4.5) / 4.5 saturation:0.84 brightness:1 alpha:1];
-        UIColor *color = currentRainbowColor;
+        UIColor *color = advanceRainbowColor(currentRGBInterval > 0.0 ? currentRGBInterval : 0.12);
         activateBundle(activeBundleIdentifier());
         if ([setting(@"Enabled") boolValue] || [setting(@"DuoEnabled") boolValue]) {
-            for (UIView *bar in bars.allObjects) {
+            BOOL rgbBattery = rgbEnabled(@"Battery");
+            BOOL rgbCarrier = rgbEnabled(@"Carrier");
+            BOOL rgbWiFi = rgbEnabled(@"WiFi");
+            BOOL rgbCellular = rgbEnabled(@"Cellular");
+            BOOL rgbDuo = rgbEnabled(@"Duo");
+            BOOL rgbVPN = rgbEnabled(@"VPN");
+            for (UIView *bar in bars) {
                 if (!bar.window || bar.window.hidden || bar.hidden || bar.alpha < 0.02) continue;
                 I20BarState *state = objc_getAssociatedObject(bar, &barStateKey);
+                if (!state) continue;
                 UIView *foreground = [bar foregroundView];
-                for (UIView *view in state.icons.keyEnumerator.allObjects) {
+                for (UIView *view in state.icons) {
                     I20IconState *icon = [state.icons objectForKey:view];
                     if (!rgbEnabled(icon.key) || !visible(view, foreground)) continue;
                     if (icon.replacement.superview) icon.replacement.tintColor = color;
                     else recolor(icon, color);
                     active = YES;
                 }
-                if (rgbEnabled(@"Battery")) {
-                    for (UILabel *label in state.batteryLabels.keyEnumerator.allObjects) {
+                if (rgbBattery && state.batteryLabels.count) {
+                    for (UILabel *label in state.batteryLabels) {
                         if (!visible(label, foreground)) continue;
                         label.textColor = color;
                         [state.appliedBatteryLabelColors setObject:color forKey:label];
                         active = YES;
                     }
                 }
-                if (rgbEnabled(@"Carrier") && state.carrier && visible(state.carrier, foreground)) {
+                if (rgbCarrier && state.carrier && visible(state.carrier, foreground)) {
                     applyCarrierColor(state, color);
                     active = YES;
                 }
-                if (state.wifiImage && !state.wifiImage.hidden && rgbEnabled(@"WiFi")) {
+                if (rgbWiFi && state.wifiImage && !state.wifiImage.hidden) {
                     state.wifiImage.tintColor = color;
                     active = YES;
                 }
-                if (state.cellularImage && !state.cellularImage.hidden && rgbEnabled(@"Cellular")) {
+                if (rgbCellular && state.cellularImage && !state.cellularImage.hidden) {
                     state.cellularImage.tintColor = color;
                     active = YES;
                 }
-                if (rgbEnabled(@"Duo") && state.duoView && !state.duoView.hidden) {
+                if (rgbDuo && state.duoView && !state.duoView.hidden) {
                     [state.duoView applyAccentColor:color];
                     active = YES;
                 }
-                if (rgbEnabled(@"VPN") && ((state.vpn && !state.vpn.hidden) ||
+                if (rgbVPN && ((state.vpn && !state.vpn.hidden) ||
                     (state.vpnImage && !state.vpnImage.hidden))) {
                     applyVPNColor(state, color);
                     active = YES;
@@ -681,34 +795,43 @@ static void startRGB(void) {
         if (!active) {
             [timer invalidate];
             rgbTimer = nil;
+            currentRGBInterval = 0.0;
+            lastRGBTickTime = 0.0;
             currentRainbowColor = nil;
         }
     }];
-    rgbTimer.tolerance = 0.02;
+    rgbTimer.tolerance = fmin(0.03, interval * 0.25);
     [NSRunLoop.mainRunLoop addTimer:rgbTimer forMode:NSRunLoopCommonModes];
 }
 
 static CGRect freeSpace(UIView *foreground, I20BarState *state) {
-    NSMutableArray<NSValue *> *occupied = [NSMutableArray array];
+    enum { MaxOccupied = 32 };
+    CGRect occupied[MaxOccupied + 1];
+    int count = 0;
     for (UIView *child in foreground.subviews) {
         if (child == state.vpn || child == state.vpnImage || child == state.wifiImage ||
             child == state.cellularImage || child == state.duoView || child == state.speedLabel ||
             child.hidden || child.alpha < 0.02 || CGRectIsEmpty(child.frame)) continue;
-        [occupied addObject:[NSValue valueWithCGRect:child.frame]];
+        if (count >= MaxOccupied) break;
+        CGRect f = child.frame;
+        int j = count++;
+        while (j > 0 && occupied[j - 1].origin.x > f.origin.x) {
+            occupied[j] = occupied[j - 1];
+            j--;
+        }
+        occupied[j] = f;
     }
-    [occupied sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
-        CGFloat first = CGRectGetMinX(a.CGRectValue), second = CGRectGetMinX(b.CGRectValue);
-        return first < second ? NSOrderedAscending : first > second ? NSOrderedDescending : NSOrderedSame;
-    }];
     CGFloat left = CGRectGetMinX(foreground.bounds) + 6;
     CGFloat right = CGRectGetMaxX(foreground.bounds) - 6;
-    [occupied addObject:[NSValue valueWithCGRect:CGRectMake(right, 0, 0, 0)]];
+    occupied[count++] = CGRectMake(right, 0, 0, 0);
     CGRect best = CGRectZero;
-    for (NSValue *value in occupied) {
-        CGRect item = value.CGRectValue;
+    CGFloat minY = CGRectGetMinY(foreground.bounds);
+    CGFloat height = foreground.bounds.size.height;
+    for (int i = 0; i < count; i++) {
+        CGRect item = occupied[i];
         CGFloat end = MIN(right, CGRectGetMinX(item) - 4);
         CGFloat width = end - left;
-        if (width >= best.size.width) best = CGRectMake(left, CGRectGetMinY(foreground.bounds), width, foreground.bounds.size.height);
+        if (width >= best.size.width) best = CGRectMake(left, minY, width, height);
         left = MAX(left, CGRectGetMaxX(item) + 4);
     }
     return best;
@@ -718,7 +841,11 @@ static BOOL wifiActive(id data) {
     id entry = [data respondsToSelector:@selector(wifiEntry)] ? [data wifiEntry] : nil;
     if ([entry respondsToSelector:@selector(isEnabled)] && [entry isEnabled]) return YES;
     // The iPhone 8 can omit the Wi-Fi item from the current status-bar layout.
-    Class managerClass = NSClassFromString(@"SBWiFiManager");
+    static Class managerClass;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        managerClass = NSClassFromString(@"SBWiFiManager");
+    });
     id manager = [managerClass respondsToSelector:@selector(sharedInstance)] ? [managerClass sharedInstance] : nil;
     return [manager respondsToSelector:@selector(currentNetworkName)] && [manager currentNetworkName].length > 0;
 }
@@ -736,10 +863,9 @@ static BOOL cellularActive(id data) {
 }
 
 static BOOL isBreadcrumb(NSString *identifier) {
-    NSString *lower = identifier.lowercaseString;
-    return [lower containsString:@"breadcrumb"] ||
-        [lower hasPrefix:@"_uistatusbarnavigationitem"] ||
-        [lower hasPrefix:@"_uistatusbarbacknavigationitem"];
+    return [identifier rangeOfString:@"breadcrumb" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+        [identifier rangeOfString:@"_uistatusbarnavigationitem" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound ||
+        [identifier rangeOfString:@"_uistatusbarbacknavigationitem" options:NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound;
 }
 
 static void restoreHiddenMap(NSMapTable<UIView *, NSNumber *> *map) {
@@ -823,8 +949,10 @@ static void decorateBody(UIView *bar) {
     if (!hideCrumbs) restoreHiddenMap(state.hiddenBreadcrumbViews);
     if (!duoHideNative) restoreHiddenMap(state.hiddenDuoNativeViews);
 
-    NSMutableSet<UIView *> *updated = [NSMutableSet set];
-    NSMutableSet<UILabel *> *batteryLabels = [NSMutableSet set];
+    [reusableUpdatedViews removeAllObjects];
+    [reusableBatteryLabels removeAllObjects];
+    NSMutableSet<UIView *> *updated = reusableUpdatedViews;
+    NSMutableSet<UILabel *> *batteryLabels = reusableBatteryLabels;
     BOOL nativeVPN = NO;
     BOOL nativeWiFi = NO;
     BOOL nativeCellular = NO;
@@ -869,6 +997,8 @@ static void decorateBody(UIView *bar) {
             if (!icon) {
                 icon = [[I20IconState alloc] init];
                 icon.view = view;
+                icon.isBatteryView = [key isEqualToString:@"Battery"] &&
+                    [NSStringFromClass(view.class) rangeOfString:@"batteryview" options:NSCaseInsensitiveSearch].location != NSNotFound;
                 [state.icons setObject:icon forKey:view];
             }
             updateIcon(icon, key, foreground);
@@ -941,8 +1071,9 @@ static void decorateBody(UIView *bar) {
             BOOL charging = NO, lowPower = NO, vpn = NO;
             I20DuoConnection conn = I20DuoConnectionNone;
             readDuoMetrics(data, &level, &charging, &lowPower, &conn, &vpn);
-            state.duoView.frame = CGRectMake(cursor - dWidth + number(@"DuoX", -35, 35),
+            CGRect df = CGRectMake(cursor - dWidth + number(@"DuoX", -35, 35),
                 baseline - dHeight / 2.0 + number(@"DuoY", -12, 12), dWidth, dHeight);
+            if (!CGRectEqualToRect(state.duoView.frame, df)) state.duoView.frame = df;
             [state.duoView updateWithBatteryLevel:level
                                          charging:charging
                                          lowPower:lowPower
@@ -973,21 +1104,23 @@ static void decorateBody(UIView *bar) {
             if (state.vpnImage.superview != foreground) [foreground addSubview:state.vpnImage];
             state.vpnImage.tintColor = color;
             state.vpnImage.image = color ? [images[@"VPN"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : images[@"VPN"];
-            state.vpnImage.frame = CGRectMake(cursor - vpnWidth + number(@"VPNX", -35, 35),
+            CGRect vif = CGRectMake(cursor - vpnWidth + number(@"VPNX", -35, 35),
                 baseline - 5 * vpnScale + number(@"VPNY", -12, 12), vpnWidth, 10 * vpnScale);
+            if (!CGRectEqualToRect(state.vpnImage.frame, vif)) state.vpnImage.frame = vif;
             state.vpnImage.hidden = NO;
         } else {
             if (!state.vpn) state.vpn = makeLabel(@"iOs20sS.VPN");
             if (state.vpn.superview != foreground) [foreground addSubview:state.vpn];
-            state.vpn.text = @"VPN";
+            if (![state.vpn.text isEqualToString:@"VPN"]) state.vpn.text = @"VPN";
             state.vpn.font = [UIFont systemFontOfSize:8 * vpnScale weight:UIFontWeightBold];
             state.vpn.textColor = color ?: systemColor ?: UIColor.labelColor;
             state.vpn.layer.borderColor = state.vpn.textColor.CGColor;
             state.vpn.layer.borderWidth = 1.0 / MAX(2, bar.window.screen.scale);
             state.vpn.layer.cornerRadius = 2;
             CGFloat height = 11 * vpnScale;
-            state.vpn.frame = CGRectMake(cursor - vpnWidth + number(@"VPNX", -35, 35),
+            CGRect vf = CGRectMake(cursor - vpnWidth + number(@"VPNX", -35, 35),
                 baseline - height / 2 + number(@"VPNY", -12, 12), vpnWidth, height);
+            if (!CGRectEqualToRect(state.vpn.frame, vf)) state.vpn.frame = vf;
             state.vpn.hidden = NO;
         }
         if (rgbEnabled(@"VPN")) startRGB();
@@ -1065,22 +1198,35 @@ static void reload(void) {
     mergedImagesCache = [NSMutableDictionary dictionary];
     mergedColorsCache = [NSMutableDictionary dictionary];
     NSMutableDictionary *newImages = [NSMutableDictionary dictionary];
+    NSMutableDictionary *newImageData = [NSMutableDictionary dictionary];
     NSMutableDictionary *newColors = [NSMutableDictionary dictionary];
     for (NSArray *entry in I20Icons()) {
         NSString *key = entry[0];
-        UIImage *image = I20ReadImage(globalPreferences, key);
-        if (image) newImages[key] = image;
-        id colorVal = globalPreferences[[key stringByAppendingString:@"Color"]] ?: I20Default([key stringByAppendingString:@"Color"]);
+        NSArray<NSString *> *names = keysForIcon(key);
+        id rawData = globalPreferences[names[5]];
+        if ([rawData isKindOfClass:NSData.class]) {
+            UIImage *cached = [globalImageData[key] isEqualToData:rawData] ? globalImages[key] : nil;
+            UIImage *image = cached ?: [UIImage imageWithData:rawData];
+            if (image) {
+                newImages[key] = image;
+                newImageData[key] = rawData;
+            }
+        }
+        id colorVal = globalPreferences[names[4]] ?: I20Default(names[4]);
         UIColor *color = I20Color(colorVal);
         if (color) newColors[key] = color;
     }
     UIColor *duoColor = I20Color(globalPreferences[@"DuoColor"] ?: @"");
     if (duoColor) newColors[@"Duo"] = duoColor;
     globalImages = newImages;
+    globalImageData = newImageData;
     globalColors = newColors;
     activeBundleID = nil;
     activateBundle(activeBundleIdentifier());
     updateNetworkTimer();
+    if (rgbTimer && fabs(currentRGBInterval - rgbSpeedInterval()) >= 0.001) {
+        startRGB();
+    }
     for (UIView *bar in bars.allObjects) decorate(bar);
 }
 
@@ -1114,6 +1260,27 @@ static void trackedData(UIView *bar, SEL selector, id data) {
         [setting(@"DuoEnabled") boolValue])) [bar setNeedsLayout];
 }
 
+static void screenBlankChanged(__unused CFNotificationCenterRef center, __unused void *observer,
+    __unused CFNotificationName name, __unused const void *object, __unused CFDictionaryRef info) {
+    Class mgr = NSClassFromString(@"SBBacklightController");
+    SEL onSel = NSSelectorFromString(@"screenIsOn");
+    if (mgr && [mgr respondsToSelector:@selector(sharedInstance)]) {
+        id ctrl = ((id (*)(id, SEL))objc_msgSend)(mgr, @selector(sharedInstance));
+        if (ctrl && [ctrl respondsToSelector:onSel]) {
+            BOOL on = ((BOOL (*)(id, SEL))objc_msgSend)(ctrl, onSel);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                screenBlanked = !on;
+                if (on) {
+                    lastNetSampleTime = CACurrentMediaTime();
+                    lastNetBytes = interfaceBytes();
+                    lastRGBTickTime = 0.0;
+                }
+            });
+            return;
+        }
+    }
+}
+
 __attribute__((constructor)) static void install(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         Class cls = NSClassFromString(@"_UIStatusBar");
@@ -1121,6 +1288,8 @@ __attribute__((constructor)) static void install(void) {
         Method move = class_getInstanceMethod(cls, @selector(didMoveToWindow));
         if (!layout || !move) return;
         bars = [NSHashTable weakObjectsHashTable];
+        reusableUpdatedViews = [NSMutableSet set];
+        reusableBatteryLabels = [NSMutableSet set];
         I20InstallExtras();
         reload();
         if (globalPreferences.count == 0) {
@@ -1150,5 +1319,7 @@ __attribute__((constructor)) static void install(void) {
         }
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, settingsChanged,
             I20Changed, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, screenBlankChanged,
+            CFSTR("com.apple.springboard.hasBlankedScreen"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     });
 }

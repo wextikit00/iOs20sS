@@ -6,8 +6,9 @@ SWIFT_CLANG_RESOURCES ?= $(abspath $(dir $(SWIFT_FRONTEND))/../lib/swift/clang)
 BUILD := .build
 STAGE := $(BUILD)/stage
 ROOTLESS := $(STAGE)/var/jb
-PACKAGE := packages/com.meow.ios20ss_0.7.1_iphoneos-arm64.deb
-CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wall -Wextra -Os
+PACKAGE := packages/com.meow.ios20ss_0.8.0_iphoneos-arm64.deb
+IPA := packages/iOs20sS-0.8.0.ipa
+CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wl,-dead_strip -Wall -Wextra -O2
 UI_FRAMEWORKS := -framework UIKit -framework Foundation -framework CoreGraphics
 SWIFT_LIBS := $(SDK)/usr/lib/swift
 SWIFT_IOS_RESOURCES := $(CURDIR)/$(BUILD)/ios-swift-resources
@@ -15,9 +16,10 @@ SWIFT_APINOTES_URL := https://raw.githubusercontent.com/swiftlang/swift/swift-5.
 SWIFT_APINOTES := $(SWIFT_IOS_RESOURCES)/apinotes/Dispatch.apinotes $(SWIFT_IOS_RESOURCES)/apinotes/os.apinotes
 APP := $(ROOTLESS)/Applications/iOs20sS.app
 
-.PHONY: all package clean
+.PHONY: all package ipa clean
 all: package
 package: $(PACKAGE)
+ipa: $(IPA)
 
 $(BUILD):
 	mkdir -p "$@"
@@ -39,7 +41,7 @@ $(SWIFT_IOS_RESOURCES)/apinotes/%.apinotes: | $(BUILD)
 	curl -fsSL "$(SWIFT_APINOTES_URL)/$(@F)" -o "$@.tmp"
 	mv "$@.tmp" "$@"
 
-$(BUILD)/iOs20sSApp.o: src/App.swift src/SettingsHeader.swift src/FontSettings.swift src/AppSettings.swift src/InfoViewController.swift Makefile $(SWIFT_APINOTES) | $(BUILD)
+$(BUILD)/iOs20sSApp.o: src/App.swift src/L10n.swift src/SettingsHeader.swift src/FontSettings.swift src/AppSettings.swift src/InfoViewController.swift Makefile $(SWIFT_APINOTES) | $(BUILD)
 	mkdir -p "$(SWIFT_IOS_RESOURCES)"
 	ln -sfn "$(SWIFT_CLANG_RESOURCES)" "$(SWIFT_IOS_RESOURCES)/clang"
 	"$(SWIFT_FRONTEND)" -emit-object -parse-as-library -enable-objc-interop -O -module-name iOs20sS \
@@ -51,9 +53,9 @@ $(BUILD)/iOs20sSApp: $(BUILD)/iOs20sSApp.o Makefile
 	    -L"$(SWIFT_LIBS)" -lswiftCore -Wl,-rpath,/usr/lib/swift -o "$@"
 	"$(LDID)" -S "$@"
 
-$(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSAlarm.dylib $(BUILD)/iOs20sSApp packaging/control packaging/plists.py packaging/postinst packaging/prerm $(wildcard assets/*.png) assets/Quicksand.ttf assets/Quicksand-OFL.txt assets/Nunito.ttf assets/Nunito-OFL.txt Makefile
+$(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSAlarm.dylib $(BUILD)/iOs20sSApp packaging/control packaging/plists.py packaging/postinst packaging/prerm $(wildcard assets/*.png) $(wildcard assets/*.lproj/Localizable.strings) assets/Quicksand.ttf assets/Quicksand-OFL.txt assets/Nunito.ttf assets/Nunito-OFL.txt Makefile
 	rm -rf "$(STAGE)"
-	python3 packaging/plists.py "$(ROOTLESS)"
+	python3 packaging/plists.py "$(ROOTLESS)" "$(SDK)"
 	install -d -m 755 "$(ROOTLESS)/Library/iOs20sSFonts"
 	install -m 644 assets/Quicksand.ttf assets/Quicksand-OFL.txt assets/Nunito.ttf assets/Nunito-OFL.txt "$(ROOTLESS)/Library/iOs20sSFonts/"
 	install -m 755 "$(BUILD)/iOs20sS.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sS.dylib"
@@ -61,6 +63,10 @@ $(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSA
 	install -m 755 "$(BUILD)/iOs20sSAlarm.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sSAlarm.dylib"
 	install -m 755 "$(BUILD)/iOs20sSApp" "$(APP)/iOs20sS"
 	install -m 644 assets/*.png "$(APP)/"
+	for lang in en ru pl de fr; do \
+		install -d -m 755 "$(APP)/$$lang.lproj"; \
+		install -m 644 "assets/$$lang.lproj/Localizable.strings" "$(APP)/$$lang.lproj/Localizable.strings"; \
+	done
 	mkdir -p packages
 	printf '2.0\n' > "$(BUILD)/debian-binary"
 	tar --numeric-owner --owner=0 --group=0 -cJf "$(BUILD)/control.tar.xz" -C packaging ./control ./postinst ./prerm
@@ -68,5 +74,11 @@ $(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSA
 	rm -f "$@"
 	ar cr "$@" "$(BUILD)/debian-binary" "$(BUILD)/control.tar.xz" "$(BUILD)/data.tar.xz"
 
+$(IPA): $(PACKAGE)
+	rm -rf "$(BUILD)/ipa"
+	mkdir -p "$(BUILD)/ipa/Payload"
+	cp -R "$(abspath $(APP))" "$(BUILD)/ipa/Payload/iOs20sS.app"
+	cd "$(BUILD)/ipa" && rm -f "$(abspath $@)" && zip -qry "$(abspath $@)" Payload
+
 clean:
-	rm -rf "$(STAGE)" "$(BUILD)/iOs20sS.dylib" "$(BUILD)/iOs20sSFonts.dylib" "$(BUILD)/iOs20sSAlarm.dylib" "$(BUILD)/iOs20sSApp" "$(BUILD)/iOs20sSApp.o" "$(PACKAGE)"
+	rm -rf "$(STAGE)" "$(BUILD)/iOs20sS.dylib" "$(BUILD)/iOs20sSFonts.dylib" "$(BUILD)/iOs20sSAlarm.dylib" "$(BUILD)/iOs20sSApp" "$(BUILD)/iOs20sSApp.o" "$(PACKAGE)" "$(IPA)" "$(BUILD)/ipa"
