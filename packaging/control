@@ -1,8 +1,8 @@
 Package: com.meow.ios20ss
 Name: iOs20sS
-Version: 0.10.0
+Version: 0.11.0
 Architecture: iphoneos-arm64
-Description: Status bar, Control Center, notification, font, and alarm tweaks for iOS 16.
+Description: Status bar, Control Center, ad-block, notification, font, and alarm tweaks for iOS 16.
 Maintainer: wextikit00
 Section: Tweaks
 Depends: firmware (= 16.7.4), ellekit, uikittools

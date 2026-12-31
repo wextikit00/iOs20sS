@@ -419,3 +419,8 @@
 "cc.reset.title" = "Kontrollzentrum-Design zurücksetzen?";
 "cc.reset.msg" = "Farbe, RGB, Schimmer und Tönung werden auf die Standardwerte zurückgesetzt.";
 "cc.reset.failed" = "Kontrollzentrum-Einstellungen konnten nicht zurückgesetzt werden.";
+
+/* Ad Block */
+"adblock.sec" = "Werbeblocker";
+"adblock.enable" = "Werbeblocker aktivieren";
+"adblock.footer" = "Blockiert Werbung und Tracker systemweit mit einer zusammengeführten Hosts-Liste von AdAway, StevenBlack und Pete Lowe (85.943 Domains). Gilt sofort für Apps und Safari, kein Respring nötig. Apps mit eigenem DNS-over-HTTPS-Resolver können weiterhin Werbung anzeigen.";

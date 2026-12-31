@@ -419,3 +419,8 @@
 "cc.reset.title" = "Réinitialiser l’apparence du centre de contrôle ?";
 "cc.reset.msg" = "Les réglages de couleur, RGB, reflet et teinte seront remis par défaut.";
 "cc.reset.failed" = "Impossible de réinitialiser les réglages du centre de contrôle.";
+
+/* Ad Block */
+"adblock.sec" = "Blocage de publicité";
+"adblock.enable" = "Activer le blocage";
+"adblock.footer" = "Bloque les publicités et les traqueurs sur tout le système avec une liste hosts fusionnée AdAway, StevenBlack et Pete Lowe (85 943 domaines). S’applique immédiatement aux apps et à Safari, sans respring. Les apps utilisant leur propre résolveur DNS-over-HTTPS peuvent encore afficher des publicités.";

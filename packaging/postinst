@@ -40,5 +40,16 @@ if [ "$1" = "configure" ]; then
         chown mobile:mobile "$FONTS/font.plist"
     fi
 
+    ADBLOCK=/var/jb/Library/iOs20sSAdBlock
+    if [ -d "$ADBLOCK" ]; then
+        chown mobile:mobile "$ADBLOCK"
+        chmod 755 "$ADBLOCK"
+        for file in "$ADBLOCK"/*; do
+            [ -f "$file" ] || continue
+            chown mobile:mobile "$file"
+            chmod 644 "$file"
+        done
+    fi
+
     /var/jb/usr/bin/uicache -p /var/jb/Applications/iOs20sS.app
 fi

@@ -419,3 +419,8 @@
 "cc.reset.title" = "Reset Control Center Styling?";
 "cc.reset.msg" = "Colors, RGB, shimmer, and tint settings will be reset to defaults.";
 "cc.reset.failed" = "Failed to reset Control Center settings.";
+
+/* Ad Block */
+"adblock.sec" = "Ad Block";
+"adblock.enable" = "Enable Ad Block";
+"adblock.footer" = "Blocks ads and trackers system-wide with a merged AdAway, StevenBlack, and Pete Lowe hosts list (85,943 domains). Applies to apps and Safari right away, no respring needed. Apps with their own DNS-over-HTTPS resolver may still show ads.";

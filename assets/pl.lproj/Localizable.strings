@@ -419,3 +419,8 @@
 "cc.reset.title" = "Zresetować wygląd centrum sterowania?";
 "cc.reset.msg" = "Ustawienia koloru, RGB, połysku i barwienia wrócą do wartości domyślnych.";
 "cc.reset.failed" = "Nie udało się zresetować ustawień centrum sterowania.";
+
+/* Ad Block */
+"adblock.sec" = "Blokowanie reklam";
+"adblock.enable" = "Włącz blokowanie reklam";
+"adblock.footer" = "Blokuje reklamy i trackery w całym systemie na podstawie połączonej listy AdAway, StevenBlack i Pete Lowe (85 943 domeny). Działa od razu w aplikacjach i Safari, bez respringu. Aplikacje z własnym resolverem DNS-over-HTTPS mogą nadal wyświetlać reklamy.";

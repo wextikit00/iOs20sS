@@ -1,0 +1,17 @@
+iOs20sS AdBlock blocklist sources
+=================================
+
+assets/adblock-hosts.txt is a sorted, merged list of 85,943 unique domains
+derived from the default hosts sources shipped with AdAway:
+
+- AdAway default blocklist: https://adaway.org/hosts.txt
+  Project: https://github.com/AdAway/adaway.github.io/
+  License: Creative Commons Attribution 3.0 (CC BY 3.0)
+- StevenBlack Unified hosts: https://github.com/StevenBlack/hosts
+  License: MIT
+- Peter Lowe's Ad and tracking server list: https://pgl.yoyo.org/adservers/
+  License: See https://pgl.yoyo.org/adservers/policy.php
+
+The lists were merged, normalized to lowercase domain names, deduplicated,
+and sorted. Entries are resolved by the iOs20sSAdBlock tweak via getaddrinfo
+interposition in apps and system processes that load Foundation/CFNetwork.

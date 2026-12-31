@@ -6,8 +6,8 @@ SWIFT_CLANG_RESOURCES ?= $(abspath $(dir $(SWIFT_FRONTEND))/../lib/swift/clang)
 BUILD := .build
 STAGE := $(BUILD)/stage
 ROOTLESS := $(STAGE)/var/jb
-PACKAGE := packages/com.meow.ios20ss_0.10.0_iphoneos-arm64.deb
-IPA := packages/iOs20sS-0.10.0.ipa
+PACKAGE := packages/com.meow.ios20ss_0.11.0_iphoneos-arm64.deb
+IPA := packages/iOs20sS-0.11.0.ipa
 CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wl,-dead_strip -Wall -Wextra -O2
 UI_FRAMEWORKS := -framework UIKit -framework Foundation -framework CoreGraphics
 SWIFT_LIBS := $(SDK)/usr/lib/swift
@@ -36,6 +36,10 @@ $(BUILD)/iOs20sSAlarm.dylib: src/AlarmBoost.m | $(BUILD)
 	$(CLANG) $(CFLAGS) -dynamiclib -install_name /var/jb/usr/lib/TweakInject/iOs20sSAlarm.dylib $< -framework Foundation -framework AVFoundation -framework CoreMedia -framework MediaToolbox -framework AudioToolbox -o "$@"
 	"$(LDID)" -S "$@"
 
+$(BUILD)/iOs20sSAdBlock.dylib: src/AdBlock.m | $(BUILD)
+	$(CLANG) $(CFLAGS) -dynamiclib -install_name /var/jb/usr/lib/TweakInject/iOs20sSAdBlock.dylib $< -framework Foundation -o "$@"
+	"$(LDID)" -S "$@"
+
 $(SWIFT_IOS_RESOURCES)/apinotes/%.apinotes: | $(BUILD)
 	mkdir -p "$(@D)"
 	curl -fsSL "$(SWIFT_APINOTES_URL)/$(@F)" -o "$@.tmp"
@@ -53,7 +57,7 @@ $(BUILD)/iOs20sSApp: $(BUILD)/iOs20sSApp.o Makefile
 	    -L"$(SWIFT_LIBS)" -lswiftCore -Wl,-rpath,/usr/lib/swift -o "$@"
 	"$(LDID)" -S "$@"
 
-$(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSAlarm.dylib $(BUILD)/iOs20sSApp packaging/control packaging/plists.py packaging/postinst packaging/prerm $(wildcard assets/*.png) $(wildcard assets/*.lproj/Localizable.strings) assets/Quicksand.ttf assets/Quicksand-OFL.txt assets/Nunito.ttf assets/Nunito-OFL.txt Makefile
+$(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSAlarm.dylib $(BUILD)/iOs20sSAdBlock.dylib $(BUILD)/iOs20sSApp packaging/control packaging/plists.py packaging/postinst packaging/prerm $(wildcard assets/*.png) $(wildcard assets/*.lproj/Localizable.strings) assets/Quicksand.ttf assets/Quicksand-OFL.txt assets/Nunito.ttf assets/Nunito-OFL.txt assets/adblock-hosts.txt assets/ADBLOCK-SOURCES.txt Makefile
 	rm -rf "$(STAGE)"
 	python3 packaging/plists.py "$(ROOTLESS)" "$(SDK)"
 	install -d -m 755 "$(ROOTLESS)/Library/iOs20sSFonts"
@@ -61,6 +65,10 @@ $(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSA
 	install -m 755 "$(BUILD)/iOs20sS.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sS.dylib"
 	install -m 755 "$(BUILD)/iOs20sSFonts.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sSFonts.dylib"
 	install -m 755 "$(BUILD)/iOs20sSAlarm.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sSAlarm.dylib"
+	install -m 755 "$(BUILD)/iOs20sSAdBlock.dylib" "$(ROOTLESS)/usr/lib/TweakInject/iOs20sSAdBlock.dylib"
+	install -d -m 755 "$(ROOTLESS)/Library/iOs20sSAdBlock"
+	install -m 644 assets/adblock-hosts.txt "$(ROOTLESS)/Library/iOs20sSAdBlock/hosts.txt"
+	install -m 644 assets/ADBLOCK-SOURCES.txt "$(ROOTLESS)/Library/iOs20sSAdBlock/SOURCES.txt"
 	install -m 755 "$(BUILD)/iOs20sSApp" "$(APP)/iOs20sS"
 	install -m 644 assets/*.png "$(APP)/"
 	for lang in en ru pl de fr; do \
@@ -81,4 +89,4 @@ $(IPA): $(PACKAGE)
 	cd "$(BUILD)/ipa" && rm -f "$(abspath $@)" && zip -qry "$(abspath $@)" Payload
 
 clean:
-	rm -rf "$(STAGE)" "$(BUILD)/iOs20sS.dylib" "$(BUILD)/iOs20sSFonts.dylib" "$(BUILD)/iOs20sSAlarm.dylib" "$(BUILD)/iOs20sSApp" "$(BUILD)/iOs20sSApp.o" "$(PACKAGE)" "$(IPA)" "$(BUILD)/ipa"
+	rm -rf "$(STAGE)" "$(BUILD)/iOs20sS.dylib" "$(BUILD)/iOs20sSFonts.dylib" "$(BUILD)/iOs20sSAlarm.dylib" "$(BUILD)/iOs20sSAdBlock.dylib" "$(BUILD)/iOs20sSApp" "$(BUILD)/iOs20sSApp.o" "$(PACKAGE)" "$(IPA)" "$(BUILD)/ipa"

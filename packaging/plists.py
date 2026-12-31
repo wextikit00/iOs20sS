@@ -44,11 +44,16 @@ save(root / "usr/lib/TweakInject/iOs20sSAlarm.plist", {
         "Executables": ["mobiletimerd"],
     }
 })
+save(root / "usr/lib/TweakInject/iOs20sSAdBlock.plist", {
+    "Filter": {
+        "Bundles": ["com.apple.Foundation", "com.apple.CFNetwork"],
+    }
+})
 info = {
     "CFBundleIdentifier": "com.meow.ios20ss.app",
     "CFBundleName": "iOs20sS", "CFBundleDisplayName": "iOs20sS",
     "CFBundleExecutable": "iOs20sS", "CFBundlePackageType": "APPL",
-    "CFBundleVersion": "35", "CFBundleShortVersionString": "0.10.0",
+    "CFBundleVersion": "36", "CFBundleShortVersionString": "0.11.0",
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": ["en", "ru", "pl", "de", "fr"],
     "MinimumOSVersion": "16.7.4", "UIDeviceFamily": [1],

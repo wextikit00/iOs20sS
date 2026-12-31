@@ -4,7 +4,7 @@
 
 # iOs20sS
 
-A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Control Center, Home Screen, Lock Screen, notifications, system fonts, and alarm volume from one Home Screen app.
+A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Control Center, Home Screen, Lock Screen, notifications, system fonts, alarm volume, and blocks ads system-wide from one Home Screen app.
 
 <p align="center">
   <img src="assets/screenshots/tweaks.png" width="185" alt="Tweaks tab">
@@ -12,6 +12,12 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/settings.png" width="185" alt="Settings tab">
   <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
+
+## What's new in 0.11.0
+
+- **System-wide Ad Block** in Tweaks → Ad Block. One switch blocks ads and trackers in apps and Safari without a respring. It uses a merged hosts list of 85,943 domains from AdAway's default sources: AdAway, StevenBlack Unified, and Pete Lowe's list (`assets/adblock-hosts.txt`, sources and licenses in `assets/ADBLOCK-SOURCES.txt`).
+- The blocker lives in a small separate tweak (`iOs20sSAdBlock.dylib`) that intercepts `getaddrinfo`, `gethostbyname`, `getaddrinfo_async_start`, and cancelled `NSURLSession` requests for blocked hosts, covering BSD sockets, `CFHost`, and `NSURLSession`/Safari network loads. It uses an mmap'd sorted list and checks the enabled flag on demand, so no respring is required to toggle it.
+- The switch state is synced to `/var/jb/Library/iOs20sSAdBlock/enabled` by the companion app and survives restarts and backups. Apps that use their own DNS-over-HTTPS resolver can still load ads.
 
 ## What's new in 0.10.0
 
@@ -54,7 +60,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.10.0_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.11.0_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
@@ -74,6 +80,7 @@ If you are updating from an older StatusNet build, install over it normally. The
 
 - Quick **Respring** button and a status card that shows whether the tweak is active.
 - **Presets:** Clean (labels, page dots, badges, dock, folders) and Minimal (Clean plus Home Bar, breadcrumbs, Spotlight, Today View, App Library).
+- **Ad Block:** Enable Ad Block (system-wide hosts blocklist: AdAway + StevenBlack + Pete Lowe, 85,943 domains).
 - **Control Center:** Control Center Styling (enable, color/RGB, Colored Icons, tint opacity, shimmer, reset).
 - **Home Screen:** Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Hide Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library.
 - **Lock Screen:** Hide Unlock Prompt, Double Tap to Wake.

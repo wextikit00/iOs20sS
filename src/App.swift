@@ -329,11 +329,27 @@ final class SettingsStore {
     }
 
     private static let backupQueue = DispatchQueue(label: "com.meow.ios20ss.settings-backup", qos: .utility)
+    private static let adBlockDir = "/var/jb/Library/iOs20sSAdBlock"
+    private static let adBlockEnabledFile = adBlockDir + "/enabled"
+
+    private static func writeAdBlockState(_ enabled: Bool) {
+        try? FileManager.default.createDirectory(atPath: adBlockDir, withIntermediateDirectories: true)
+        try? (enabled ? "1" : "0").write(toFile: adBlockEnabledFile, atomically: true, encoding: .utf8)
+        let name = CFNotificationName(rawValue: "com.meow.ios20ss.adblock-changed" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+    }
+
+    static func syncAdBlockFromDisk() {
+        writeAdBlockState(SettingsStore().bool("AdBlockEnabled"))
+    }
 
     private func save(_ next: [String: Any]) throws {
         let data = try PropertyListSerialization.data(fromPropertyList: next, format: .binary, options: 0)
         try data.write(to: Self.file, options: .atomic)
         values = next
+        if appBundleID == nil {
+            Self.writeAdBlockState((next["AdBlockEnabled"] as? NSNumber)?.boolValue ?? false)
+        }
         let name = CFNotificationName(rawValue: "com.meow.ios20ss.settings-changed" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         Self.backupQueue.async {
@@ -627,6 +643,9 @@ final class SettingsController: UITableViewController,
                 Section(title: L10n.tr("cc.title"),
                         footer: L10n.tr("cc.entry.footer"),
                         rows: [.controlCenterSettings]),
+                Section(title: L10n.tr("adblock.sec"),
+                        footer: L10n.tr("adblock.footer"),
+                        rows: [.toggle(L10n.tr("adblock.enable"), "AdBlockEnabled")]),
                 Section(title: L10n.tr("tweaks.sec.presets"),
                         footer: L10n.tr("tweaks.presets.footer"),
                         rows: [.presetClean, .presetMinimal]),
@@ -2243,6 +2262,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        SettingsStore.syncAdBlockFromDisk()
         let window = UIWindow(frame: UIScreen.main.bounds)
         window.rootViewController = buildTabs()
         self.window = window
