@@ -6,6 +6,10 @@
 
 A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Control Center, Home Screen, Lock Screen, notifications, system fonts, alarm volume, and blocks ads system-wide from one Home Screen app.
 
+## Project status
+
+> **Early-stage, raw software.** iOs20sS is a work in progress with limited testing. It has been developed and tested mainly on a single iPhone 8 (iPhone10,1) running iOS 16.7.4 with Dopamine rootless and ElleKit; there is no automated test suite and many features were checked manually only. Expect bugs, rough edges, and regressions. Back up your settings and fonts before installing and use it at your own risk. Other devices and iOS versions are not supported.
+
 <p align="center">
   <img src="assets/screenshots/tweaks.png?v=3" width="185" alt="Tweaks tab">
   <img src="assets/screenshots/style.png?v=3" width="185" alt="Style tab">
