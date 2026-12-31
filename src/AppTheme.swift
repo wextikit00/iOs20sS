@@ -1,9 +1,34 @@
 import UIKit
 
 enum AppTheme: String, CaseIterable {
-    case blue, indigo, purple, pink, red, orange, green, mint
+    case blue
+    case indigo
+    case purple
+    case pink
+    case red
+    case orange
+    case green
+    case mint
+    case teal
+    case mono
 
-    var color: UIColor {
+    private static let defaultsKey = "AppTheme"
+
+    static var current: AppTheme {
+        get {
+            let raw = UserDefaults.standard.string(forKey: defaultsKey) ?? "blue"
+            return AppTheme(rawValue: raw) ?? .blue
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey)
+        }
+    }
+
+    var title: String {
+        L10n.tr("theme.\(rawValue)")
+    }
+
+    var tintColor: UIColor {
         switch self {
         case .blue: return .systemBlue
         case .indigo: return .systemIndigo
@@ -13,25 +38,42 @@ enum AppTheme: String, CaseIterable {
         case .orange: return .systemOrange
         case .green: return .systemGreen
         case .mint: return .systemMint
+        case .teal: return .systemTeal
+        case .mono:
+            return UIColor { traits in
+                traits.userInterfaceStyle == .dark ? UIColor(white: 0.92, alpha: 1) : UIColor(white: 0.14, alpha: 1)
+            }
         }
     }
 
-    var title: String { L10n.tr("swatch.\(rawValue)") }
+    var switchTintColor: UIColor {
+        switch self {
+        case .mono:
+            return UIColor { traits in
+                traits.userInterfaceStyle == .dark ? UIColor(white: 0.45, alpha: 1) : UIColor(white: 0.22, alpha: 1)
+            }
+        default:
+            return tintColor
+        }
+    }
 
-    static var selected: AppTheme {
-        get {
-            let raw = UserDefaults.standard.string(forKey: "AppTheme") ?? ""
-            return AppTheme(rawValue: raw) ?? .blue
-        }
-        set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: "AppTheme")
-        }
+    var swatchImage: UIImage? {
+        UIImage(systemName: "circle.fill")?
+            .withConfiguration(UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
+            .withTintColor(tintColor, renderingMode: .alwaysOriginal)
+    }
+
+    static func apply(to window: UIWindow?) {
+        let theme = current
+        window?.tintColor = theme.tintColor
+        UISwitch.appearance().onTintColor = theme.switchTintColor
+        UINavigationBar.appearance().tintColor = theme.tintColor
+        UITabBar.appearance().tintColor = theme.tintColor
+        UISlider.appearance().minimumTrackTintColor = theme.tintColor
     }
 }
 
 final class ThemePickerController: UITableViewController {
-    private let themes = AppTheme.allCases
-
     init() {
         super.init(style: .insetGrouped)
         title = L10n.tr("theme.title")
@@ -43,40 +85,35 @@ final class ThemePickerController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 44
+        tableView.estimatedRowHeight = 46
+        navigationItem.backButtonDisplayMode = .minimal
     }
 
-    override func numberOfSections(in tableView: UITableView) -> Int { 1 }
-
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        themes.count
+        AppTheme.allCases.count
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         L10n.tr("theme.footer")
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let theme = AppTheme.allCases[path.row]
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
-        let theme = themes[indexPath.row]
-        let size = CGSize(width: 24, height: 24)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            theme.color.setFill()
-            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
-        }
-        cell.imageView?.image = image.withRenderingMode(.alwaysOriginal)
-        cell.imageView?.contentMode = .scaleAspectFit
         cell.textLabel?.text = theme.title
-        cell.accessoryType = theme == AppTheme.selected ? .checkmark : .none
+        cell.imageView?.image = theme.swatchImage
+        cell.accessoryType = theme == AppTheme.current ? .checkmark : .none
         return cell
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        let theme = themes[indexPath.row]
-        guard theme != AppTheme.selected else { return }
-        AppTheme.selected = theme
-        (UIApplication.shared.delegate as? AppDelegate)?.applyTheme()
-        UISelectionFeedbackGenerator().selectionChanged()
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        tableView.deselectRow(at: path, animated: true)
+        let theme = AppTheme.allCases[path.row]
+        guard theme != AppTheme.current else { return }
+        AppTheme.current = theme
+        AppTheme.apply(to: view.window)
+        DispatchQueue.main.async {
+            (UIApplication.shared.delegate as? AppDelegate)?.reloadUI(selectedTab: 4, pushThemePicker: true)
+        }
     }
 }

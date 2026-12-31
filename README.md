@@ -13,6 +13,14 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
 
+## What's new in 0.12.0
+
+- **Ukrainian language:** the whole app, alerts, backup dates, and the language picker are now available in Українська. Choose it in Settings → Language or leave Language on System with Ukrainian set as the iPhone language. All six languages (English, Russian, Ukrainian, Polish, German, French) share the same 378 localized strings.
+- Ukrainian works with the bundled Cyrillic fonts: SF Rounded, New York, SF Mono, and Quicksand with Nunito fallback.
+- **Two new themes:** Teal and Monochrome join the existing eight accent colors (10 total). The theme picker now uses localized theme names, color swatches, and an adaptive neutral style for Monochrome.
+- Fixed the **On/Off** status label on the multiline Control Center Styling row so it stays vertically centered next to the chevron instead of drifting to the first line.
+- README refreshed for the current feature set and 0.12.0 install instructions.
+
 ## What's new in 0.11.0
 
 - **System-wide Ad Block** in Tweaks → Ad Block. One switch blocks ads and trackers in apps and Safari without a respring. It uses a merged hosts list of 85,943 domains from AdAway's default sources: AdAway, StevenBlack Unified, and Pete Lowe's list (`assets/adblock-hosts.txt`, sources and licenses in `assets/ADBLOCK-SOURCES.txt`).
@@ -60,7 +68,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.11.0_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.12.0_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
@@ -72,7 +80,7 @@ https://wextikit00.github.io/ios20ss-repo/
 
 The release also includes an `.ipa` of the companion app for sideloading. It is optional: the `.deb` is what installs both the tweak and the app.
 
-Open the app and turn on **Enable Tweak**. The tweak is off after a fresh install.
+Open the app, pick a language if needed, and turn on **Enable Tweak**. The tweak is off after a fresh install. Theme, language, and update settings work independently of the tweak switch.
 
 If you are updating from an older StatusNet build, install over it normally. The package replaces the old one and moves your settings, backups, and font selection to the new paths.
 
@@ -97,7 +105,7 @@ Respring after toggling Disable Today View or Disable App Library. Control Cente
 - **Status bar indicators:** Wi-Fi, Cellular, VPN, Battery, Airplane Mode, Focus, Carrier, Rotation Lock, Alarm, Location, Bluetooth, AirPlay, Hotspot, CarPlay. Each indicator can use a color swatch, the color picker or a HEX code, RGB cycling, a custom PNG/JPEG icon, and Scale (50–180%) and X/Y offset sliders. Carrier also accepts custom text (up to 24 characters) or a custom logo.
 - **Duo 3-in-1:** combines a battery ring, Wi-Fi/Cellular glyph, VPN dot, and optional battery percentage into one indicator.
 - **Motion:** Smooth Fades, Network Activity Pulse, Live Speed, RGB Speed (Slow / Normal / Fast or a custom interval), and RGB Palette (Rainbow / Pastel / Warm).
-- **Fonts:** System, Rounded, Serif, Monospaced, Quicksand (Nunito fallback for Cyrillic), or a TTF/OTF file imported from Files. All presets render Russian text. The font picker has a live preview in the selected language.
+- **Fonts:** System, Rounded, Serif, Monospaced, Quicksand (Nunito fallback for Cyrillic), or a TTF/OTF file imported from Files. All presets render Russian and Ukrainian text. The font picker has a live preview in the selected language.
 
 To change the color quickly, tap the Color row. The color picker, HEX input, Auto, and preset swatches are all there.
 
@@ -121,8 +129,8 @@ Shows app build details, URL and query schemes, device model, iOS version, uptim
 
 ## Settings tab
 
-- **Language:** System, Русский, English, Polski, Deutsch, Français
-- **Appearance:** Theme (8 accent colors)
+- **Language:** System, Русский, Українська, English, Polski, Deutsch, Français
+- **Appearance:** Theme (10 accent colors, including Teal and Monochrome)
 - Save Backup and Restore Backup
 - Export to Files and Import from Files
 - Respring
@@ -134,7 +142,7 @@ Settings are mirrored automatically to `/var/mobile/Library/Application Support/
 
 ## Languages
 
-The app is translated into English, Russian, Polish, German, and French. By default it follows the iPhone language. You can pick a different language in Settings → Language; the change applies immediately without restarting the app. Dates in backup rows and alerts also use the selected language.
+The app is translated into English, Russian, Ukrainian, Polish, German, and French. By default it follows the iPhone language (including Ukrainian); otherwise it falls back to English. You can pick a different language in Settings → Language; the change applies immediately without restarting the app. Dates in backup rows and alerts also use the selected language.
 
 ## Good to know
 
@@ -146,7 +154,7 @@ The app is translated into English, Russian, Polish, German, and French. By defa
 
 ## Fonts
 
-Quicksand and Nunito are included under the SIL Open Font License 1.1. The license texts are in `assets/Quicksand-OFL.txt` and `assets/Nunito-OFL.txt`. The Rounded, Serif, and Monospaced presets use the system SF Rounded, New York, and SF Mono fonts, so Russian and other Cyrillic text is supported without a separate download.
+Quicksand and Nunito are included under the SIL Open Font License 1.1. The license texts are in `assets/Quicksand-OFL.txt` and `assets/Nunito-OFL.txt`. The Rounded, Serif, and Monospaced presets use the system SF Rounded, New York, and SF Mono fonts, so Russian, Ukrainian, and other Cyrillic text is supported without a separate download.
 
 ## License
 

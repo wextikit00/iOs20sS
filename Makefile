@@ -6,8 +6,8 @@ SWIFT_CLANG_RESOURCES ?= $(abspath $(dir $(SWIFT_FRONTEND))/../lib/swift/clang)
 BUILD := .build
 STAGE := $(BUILD)/stage
 ROOTLESS := $(STAGE)/var/jb
-PACKAGE := packages/com.meow.ios20ss_0.11.0_iphoneos-arm64.deb
-IPA := packages/iOs20sS-0.11.0.ipa
+PACKAGE := packages/com.meow.ios20ss_0.12.0_iphoneos-arm64.deb
+IPA := packages/iOs20sS-0.12.0.ipa
 CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wl,-dead_strip -Wall -Wextra -O2
 UI_FRAMEWORKS := -framework UIKit -framework Foundation -framework CoreGraphics
 SWIFT_LIBS := $(SDK)/usr/lib/swift
@@ -71,7 +71,7 @@ $(PACKAGE): $(BUILD)/iOs20sS.dylib $(BUILD)/iOs20sSFonts.dylib $(BUILD)/iOs20sSA
 	install -m 644 assets/ADBLOCK-SOURCES.txt "$(ROOTLESS)/Library/iOs20sSAdBlock/SOURCES.txt"
 	install -m 755 "$(BUILD)/iOs20sSApp" "$(APP)/iOs20sS"
 	install -m 644 assets/*.png "$(APP)/"
-	for lang in en ru pl de fr; do \
+	for lang in en ru uk pl de fr; do \
 		install -d -m 755 "$(APP)/$$lang.lproj"; \
 		install -m 644 "assets/$$lang.lproj/Localizable.strings" "$(APP)/$$lang.lproj/Localizable.strings"; \
 	done

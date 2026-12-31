@@ -3,6 +3,7 @@ import Foundation
 enum AppLanguage: String, CaseIterable {
     case system
     case ru
+    case uk
     case en
     case pl
     case de
@@ -12,6 +13,7 @@ enum AppLanguage: String, CaseIterable {
         switch self {
         case .system: return L10n.tr("lang.system")
         case .ru: return "Русский"
+        case .uk: return "Українська"
         case .en: return "English"
         case .pl: return "Polski"
         case .de: return "Deutsch"
@@ -47,6 +49,7 @@ enum L10n {
     static var locale: Locale {
         switch resolvedCode {
         case "ru": return Locale(identifier: "ru_RU")
+        case "uk": return Locale(identifier: "uk_UA")
         case "pl": return Locale(identifier: "pl_PL")
         case "de": return Locale(identifier: "de_DE")
         case "fr": return Locale(identifier: "fr_FR")
@@ -56,11 +59,11 @@ enum L10n {
 
     private static func resolvedCode(for selection: AppLanguage) -> String {
         switch selection {
-        case .ru, .en, .pl, .de, .fr:
+        case .ru, .uk, .en, .pl, .de, .fr:
             return selection.rawValue
         case .system:
             let preferred = (Locale.preferredLanguages.first ?? "en").lowercased()
-            for code in ["ru", "pl", "de", "fr"] where preferred.hasPrefix(code) {
+            for code in ["ru", "uk", "pl", "de", "fr"] where preferred.hasPrefix(code) {
                 return code
             }
             return "en"

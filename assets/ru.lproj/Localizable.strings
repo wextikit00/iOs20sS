@@ -29,10 +29,21 @@
 "lang.title" = "Язык";
 "lang.system" = "Как в системе";
 "lang.footer" = "Применяется сразу, без перезапуска.";
+
 /* Theme */
 "theme.section" = "Оформление";
-"theme.title" = "Тема";
-"theme.footer" = "Цвет акцента для кнопок, переключателей и выделений во всём приложении.";
+"theme.title" = "Тема оформления";
+"theme.footer" = "Задаёт акцентный цвет интерфейса приложения.";
+"theme.blue" = "Синяя";
+"theme.indigo" = "Индиго";
+"theme.purple" = "Фиолетовая";
+"theme.pink" = "Розовая";
+"theme.red" = "Красная";
+"theme.orange" = "Оранжевая";
+"theme.green" = "Зелёная";
+"theme.mint" = "Мятная";
+"theme.teal" = "Бирюзовая";
+"theme.mono" = "Монохром";
 
 /* Tabs */
 "tab.tweaks" = "Твики";
@@ -299,11 +310,11 @@
 "fonts.preset.custom" = "Импортированный";
 "fonts.sec.presets" = "Пресеты";
 "fonts.sec.custom" = "Свой шрифт";
-"fonts.presets.footer" = "Применяется в UIKit-приложениях. Для кириллицы Quicksand использует Nunito. Перезапустите приложения для обновления.";
+"fonts.presets.footer" = "Все встроенные шрифты адаптированы под русский (SF Pro Rounded, New York, SF Mono; для Quicksand используется Nunito). Перезапустите приложения для обновления.";
 "fonts.custom.footer" = "TTF или OTF до 16 МБ.";
 "fonts.import" = "Импортировать TTF / OTF…";
 "fonts.remove" = "Удалить шрифт";
-"fonts.sample" = "Abc 123 · Привет, мир!";
+"fonts.sample" = "Abc 123 · Привет, мир! Ёж №1";
 "fonts.err.title" = "Шрифт";
 "fonts.err.save" = "Не удалось сохранить настройки шрифта.";
 "fonts.err.invalid" = "Выберите корректный файл TTF или OTF до 16 МБ.";

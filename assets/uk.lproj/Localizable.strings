@@ -1,0 +1,436 @@
+/* Common */
+"app.name" = "iOs20sS";
+"common.ok" = "Гаразд";
+"common.cancel" = "Скасувати";
+"common.save" = "Зберегти";
+"common.reset" = "Скинути";
+"common.default" = "За замовчуванням";
+"common.off" = "Вимк.";
+"common.on" = "Увімк.";
+"common.enabled" = "Увімкнено";
+"common.disabled" = "Вимкнено";
+"common.active" = "Активно";
+"common.none" = "Немає";
+"common.unknown" = "Невідомо";
+"common.copied" = "Скопійовано";
+"common.respring" = "Перезапуск SpringBoard";
+"common.preview" = "Попередній перегляд";
+"common.auto" = "Авто";
+"common.inherit_global" = "Успадкувати глобальні";
+"common.global" = "Глобальні";
+"common.styled_count" = "Оформлено: %d";
+"common.custom_count" = "Власні: %d";
+"unit.sec" = "с";
+"unit.pt" = "pt";
+"common.today_time" = "Сьогодні, %@";
+"common.yesterday_time" = "Учора, %@";
+
+/* Languages */
+"lang.title" = "Мова";
+"lang.system" = "Системна";
+"lang.footer" = "Зміни застосовуються одразу.";
+/* Theme */
+"theme.section" = "Вигляд";
+"theme.title" = "Тема оформлення";
+"theme.footer" = "Задає акцентний колір інтерфейсу застосунку.";
+"theme.blue" = "Синій";
+"theme.indigo" = "Індиго";
+"theme.purple" = "Фіолетовий";
+"theme.pink" = "Рожевий";
+"theme.red" = "Червоний";
+"theme.orange" = "Помаранчевий";
+"theme.green" = "Зелений";
+"theme.mint" = "М’ятний";
+"theme.teal" = "Бірюзовий";
+"theme.mono" = "Монохромний";
+
+/* Tabs */
+"tab.tweaks" = "Твіки";
+"tab.style" = "Стиль";
+"tab.apps" = "Програми";
+"tab.info" = "Інформація";
+"tab.settings" = "Налаштування";
+
+/* Header */
+"header.version_detail" = "Версія %@ · Dopamine rootless";
+
+/* Indicators */
+"ind.wifi" = "Wi-Fi";
+"ind.cellular" = "Стільниковий зв’язок";
+"ind.vpn" = "VPN";
+"ind.battery" = "Акумулятор";
+"ind.airplane" = "Режим польоту";
+"ind.focus" = "Фокус";
+"ind.carrier" = "Оператор";
+"ind.rotation" = "Блокування орієнтації";
+"ind.alarm" = "Будильник";
+"ind.location" = "Геолокація";
+"ind.bluetooth" = "Bluetooth";
+"ind.airplay" = "AirPlay";
+"ind.hotspot" = "Точка доступу";
+"ind.carplay" = "CarPlay";
+
+/* Swatches */
+"swatch.auto" = "Авто";
+"swatch.white" = "Білий";
+"swatch.red" = "Червоний";
+"swatch.orange" = "Помаранчевий";
+"swatch.yellow" = "Жовтий";
+"swatch.green" = "Зелений";
+"swatch.mint" = "М’ятний";
+"swatch.cyan" = "Блакитний";
+"swatch.blue" = "Синій";
+"swatch.indigo" = "Індиго";
+"swatch.purple" = "Фіолетовий";
+"swatch.pink" = "Рожевий";
+
+/* Tweaks Tab */
+"tweaks.sec.general" = "Загальні";
+"tweaks.enable" = "Увімкнути твік";
+"tweaks.sec.presets" = "Шаблони";
+"tweaks.presets.footer" = "Застосовує групу налаштувань початкового екрана одночасно. Потім можна змінювати окремі параметри.";
+"tweaks.preset.clean" = "Чистий";
+"tweaks.preset.clean.detail" = "Підписи, точки, значки, Dock, папки";
+"tweaks.preset.minimal" = "Мінімальний";
+"tweaks.preset.minimal.detail" = "Чистий + смуга, «хлібні крихти», пошук, віджети, бібліотека";
+"tweaks.preset.clean.confirm_title" = "Застосувати шаблон «Чистий»?";
+"tweaks.preset.clean.confirm_msg" = "Увімкне приховування підписів програм, точок сторінок і значків, прозорий Dock і прозорі папки. Вимкне параметри лише для мінімального шаблону (смуга Home, «хлібні крихти», Spotlight, «Сьогодні», медіатека).";
+"tweaks.preset.minimal.confirm_title" = "Застосувати шаблон «Мінімальний»?";
+"tweaks.preset.minimal.confirm_msg" = "Увімкне всі параметри чистого шаблону, а також приховування смуги Home і «хлібних крихт», вимкнення Spotlight, «Сьогодні» та медіатеки. Після цього перезапустіть SpringBoard, щоб застосувати зміни для «Сьогодні» та медіатеки.";
+"tweaks.preset.apply" = "Застосувати";
+"tweaks.preset.applied_clean" = "Шаблон «Чистий» застосовано.";
+"tweaks.preset.applied_minimal" = "Шаблон «Мінімальний» застосовано. Перезапустіть SpringBoard, щоб застосувати зміни для «Сьогодні» та медіатеки.";
+
+"tweaks.sec.home" = "Початковий екран";
+"tweaks.home.footer" = "Перезапустіть SpringBoard після зміни параметрів «Сьогодні» або медіатеки.";
+"tweaks.hide_home_bar" = "Приховати смугу Home";
+"tweaks.hide_breadcrumbs" = "Приховати «хлібні крихти»";
+"tweaks.hide_labels" = "Приховати підписи програм";
+"tweaks.hide_dots" = "Приховати точки сторінок";
+"tweaks.hide_badges" = "Приховати значки сповіщень";
+"tweaks.transparent_dock" = "Прозорий Dock";
+"tweaks.hide_dock" = "Приховати Dock";
+"tweaks.transparent_folders" = "Прозорі папки";
+"tweaks.disable_spotlight" = "Вимкнути Spotlight";
+"tweaks.disable_today" = "Вимкнути «Сьогодні»";
+"tweaks.disable_library" = "Вимкнути медіатеку програм";
+
+"tweaks.sec.lock" = "Екран блокування";
+"tweaks.lock.footer" = "Подвійне торкання працює при затемненні (LCD iPhone 8 не підтримує пробудження з глибокого сну).";
+"tweaks.hide_unlock" = "Приховати підказку розблокування";
+"tweaks.double_tap_wake" = "Пробудження подвійним торканням";
+
+"tweaks.sec.battery" = "Акумулятор";
+"tweaks.rgb_battery" = "RGB-акумулятор";
+"tweaks.hide_battery_percent" = "Приховати відсоток акумулятора";
+
+"tweaks.sec.alarm" = "Будильник";
+"tweaks.alarm.footer" = "Встановлює максимальну гучність і підсилює звук будильника на вибраний рівень із м’яким обмежувачем. Для захищених DRM треків змінюється лише гучність.";
+"tweaks.alarm_boost" = "Підсилення будильника";
+"tweaks.alarm_level" = "Рівень підсилення";
+
+"tweaks.sec.notif" = "Сповіщення";
+"tweaks.notif.footer" = "Індивідуальні «Не турбувати» та тихі години — у розділі «Програми».";
+"tweaks.no_stack_dim" = "Вимкнути затемнення стеку";
+"tweaks.hide_blur" = "Приховати розмиття фону";
+"tweaks.hide_text_locked" = "Приховувати текст на екрані блокування";
+"tweaks.auto_clear" = "Автоочищення при відкритті";
+"tweaks.auto_hide" = "Автоприховування банерів";
+"tweaks.auto_hide.msg" = "Секунд до закриття (від 1 до 30) або 0, щоб вимкнути.";
+"tweaks.auto_hide.sec_fmt" = "%g с";
+
+"tweaks.sec.banner_icon" = "Значок банера";
+"tweaks.banner_icon.footer" = "Круглий значок має пріоритет над радіусом кутів. 0 pt — гострі кути.";
+"tweaks.hide_icon" = "Приховати значок";
+"tweaks.circle_icon" = "Круглий значок";
+"tweaks.corner_radius" = "Радіус кутів";
+"tweaks.corner_radius.msg" = "Від 0 до 24 pt або скиньте до стандартного значення iOS.";
+"tweaks.pt_fmt" = "%g pt";
+
+"tweaks.sec.quick_actions" = "Швидкі дії";
+"tweaks.quick_actions.footer" = "Довго натисніть значок програми й виберіть «iOs20sS · Storage».";
+"tweaks.storage_menu" = "Меню сховища";
+
+/* Style Tab */
+"style.sec.status_bar" = "Рядок стану";
+"style.indicators" = "Індикатори";
+"style.indicators.footer_global" = "Значки з’являються, коли відповідна функція активна в iOS.";
+"style.indicators.footer_app" = "Застосовується лише до цієї програми.";
+"style.sec.duo" = "Duo 3-в-1";
+"style.duo.row" = "Значок Duo 3-в-1";
+"style.duo.footer" = "Кільце акумулятора, значок Wi-Fi/стільникового зв’язку, крапка VPN і необов’язковий % в одному індикаторі.";
+"style.duo.enable" = "Увімкнути Duo 3-в-1";
+"style.duo.hide_native" = "Приховати стандартні значки";
+"style.duo.show_percent" = "Показувати % акумулятора";
+"style.duo.charging_pulse" = "Пульсація заряджання";
+"style.duo.appearance_footer" = "Авто: зелене заряджання, жовтий режим енергозбереження та червоний при 20% або менше.";
+
+"style.sec.motion" = "Анімація";
+"style.motion.footer" = "Швидкість RGB задає інтервал оновлення (0,04–0,30 с, типово 0,12 с). Менше значення — швидше; зміни застосовуються одразу без перезапуску SpringBoard.";
+"style.smooth_fades" = "Плавні зникання";
+"style.net_pulse" = "Пульсація мережевої активності";
+"style.live_speed" = "Жива швидкість";
+"style.rgb_speed" = "Швидкість RGB";
+"style.rgb_speed.slow" = "Повільно";
+"style.rgb_speed.normal" = "Звичайно";
+"style.rgb_speed.fast" = "Швидко";
+"style.rgb_speed.custom" = "Власний інтервал…";
+"style.rgb_speed.msg" = "Виберіть швидкість анімації або введіть інтервал від 0,04 до 0,30 секунди.";
+"style.rgb_speed.custom_title" = "Швидкість RGB (с)";
+"style.rgb_speed.custom_msg" = "Від 0,04 (найшвидше) до 0,30 (найповільніше). Типово 0,12.";
+"style.rgb_palette" = "Палітра RGB";
+"style.rgb_palette.rainbow" = "Веселка";
+"style.rgb_palette.pastel" = "Пастель";
+"style.rgb_palette.warm" = "Тепла";
+
+/* Updates */
+"updates.sec.title" = "Оновлення";
+"updates.row.status" = "Статус";
+"updates.row.check" = "Перевірити оновлення";
+"updates.row.sileo" = "Відкрити в Sileo";
+"updates.row.release" = "Відкрити реліз";
+"updates.status.idle" = "Ще не перевірялося";
+"updates.status.checking" = "Перевірка…";
+"updates.status.up_to_date" = "Остання версія";
+"updates.status.available" = "Доступно: %@";
+"updates.status.failed" = "Не вдалося перевірити";
+"updates.footer.auto" = "Щодня автоматично перевіряє APT-репозиторій.";
+"updates.footer.checked" = "Остання перевірка: %@";
+
+/* About links */
+"about.source" = "Вихідний код";
+"about.issue" = "Повідомити про проблему";
+"about.license" = "Ліцензія";
+"about.license.msg" = "Код і документація ліцензовані за MIT License (© 2026 Wextikit). Назва та логотип iOs20sS не покриваються MIT. Вбудовані шрифти Quicksand і Nunito поширюються за SIL OFL 1.1.";
+"about.license.open" = "Відкрити LICENSE на GitHub";
+
+"style.sec.fonts" = "Шрифти";
+"style.font" = "Шрифт";
+"style.fonts.footer" = "Застосовується глобально. Перевизначення для окремих програм — у розділі «Програми».";
+
+"style.sec.sound" = "Звук";
+"style.sec.appearance" = "Вигляд";
+"style.sec.custom_icon" = "Власний значок";
+"style.style_vpn" = "Оформити VPN";
+"style.color" = "Колір";
+"style.color_picker" = "Вибір кольору";
+"style.enter_hex" = "Введіть HEX";
+"style.hex" = "HEX";
+"style.rgb_mode" = "Режим RGB";
+"style.scale" = "Масштаб";
+"style.scale.title" = "Масштаб, %";
+"style.offset_x" = "Зсув X";
+"style.offset_x.title" = "Зсув X, pt";
+"style.offset_y" = "Зсув Y";
+"style.offset_y.title" = "Зсув Y, pt";
+"style.carrier_name" = "Назва оператора";
+"style.carrier_name.msg" = "До 24 символів. Залиште порожнім, щоб повернути назву з iOS.";
+"style.carrier_name.placeholder" = "Типово для iOS";
+"style.pick_logo" = "Вибрати логотип…";
+"style.pick_image" = "Вибрати зображення…";
+"style.remove_logo" = "Прибрати логотип";
+"style.reset_icon" = "Скинути значок";
+
+/* Settings Tab */
+"settings.sec.backup" = "Резервна копія";
+"settings.backup.footer" = "Автоматично дублюється в Application Support.";
+"settings.backup.save" = "Зберегти копію";
+"settings.backup.restore" = "Відновити копію";
+"settings.backup.export" = "Експортувати у «Файли»";
+"settings.backup.import" = "Імпортувати з «Файлів»";
+"settings.sec.system" = "Система";
+"settings.sec.reset" = "Скидання";
+"settings.reset.global" = "Скинути глобальні налаштування";
+"settings.reset.apps" = "Скинути всі програми";
+"settings.reset.all" = "Скинути все";
+"settings.sec.about" = "Про застосунок";
+"settings.about.author" = "Автор";
+"settings.about.version" = "Версія";
+"settings.about.target" = "Цільова платформа";
+"settings.about.modules" = "Модулі";
+"settings.about.modules_value" = "iOs20sS · Шрифти · Будильник";
+
+/* Backups */
+"backup.saved" = "Копію збережено (налаштування, оператор, значки, правила програм і шрифти).";
+"backup.save_failed" = "Не вдалося зберегти копію.";
+"backup.none" = "Локальної копії ще немає.";
+"backup.restored" = "Налаштування відновлено з локальної копії.";
+"backup.restore_failed" = "Не вдалося відновити копію.";
+"backup.restore_confirm_title" = "Відновити копію?";
+"backup.restore_confirm_msg" = "Поточні налаштування та шрифти буде замінено збереженою локальною копією.";
+"backup.restore_confirm_action" = "Відновити";
+"backup.export_failed" = "Не вдалося експортувати копію.";
+"backup.imported" = "Копію успішно імпортовано.";
+"backup.import_failed" = "Не вдалося імпортувати копію.";
+"backup.import_confirm_title" = "Імпортувати копію?";
+"backup.import_confirm_msg" = "Поточні налаштування буде замінено вмістом цього файлу.";
+"backup.import_confirm_msg_fonts" = "Поточні налаштування та шрифти буде замінено вмістом цього файлу.";
+"backup.import_meta_version" = "Версія застосунку: %@";
+"backup.import_meta_date" = "Експортовано: %@";
+"backup.import_confirm_action" = "Імпортувати";
+"backup.invalid" = "Неприпустимий файл резервної копії iOs20sS.";
+"backup.too_large" = "Файл резервної копії завеликий (максимум 32 МБ).";
+"backup.invalid_font_data" = "Копія містить неприпустимі або завеликі дані шрифтів (максимум 16 МБ).";
+
+/* Dialogs & Errors */
+"respring.title" = "Перезапустити SpringBoard?";
+"respring.msg" = "Перезапускає SpringBoard, щоб застосувати зміни початкового екрана.";
+"reset.duo.title" = "Скинути Duo 3-в-1?";
+"reset.duo.msg" = "Усі параметри значка Duo 3-в-1 (колір, RGB, масштаб, зсуви, перемикачі) буде скинуто.";
+"reset.duo.failed" = "Не вдалося скинути налаштування Duo 3-в-1.";
+"reset.ind.title" = "Скинути «%@»?";
+"reset.ind.msg" = "Колір, RGB, масштаб, зсуви та власне зображення для цього індикатора буде скинуто.";
+"reset.ind.failed" = "Не вдалося скинути налаштування індикатора.";
+"reset.global.title" = "Скинути глобальні налаштування?";
+"reset.global.msg" = "Глобальні налаштування рядка стану, будильника й шрифтів буде скинуто. Перевизначення для окремих програм залишаться.";
+"reset.global.failed" = "Не вдалося скинути глобальні налаштування.";
+"reset.apps.title" = "Скинути всі налаштування програм?";
+"reset.apps.msg" = "Перевизначення рядка стану й шрифтів для окремих програм буде видалено. Глобальні налаштування залишаться.";
+"reset.apps.failed" = "Не вдалося скинути налаштування програм.";
+"reset.all.title" = "Скинути всі налаштування?";
+"reset.all.msg" = "Твік вимкнеться. Усі глобальні й програмні налаштування, зображення та шрифти буде видалено.";
+"reset.all.failed" = "Не вдалося скинути налаштування.";
+
+"err.save_tweak" = "Не вдалося зберегти налаштування твіка.";
+"err.range_fmt" = "Від %g до %g";
+"err.invalid_number" = "Введіть число в указаному діапазоні.";
+"err.invalid_opt_pos" = "Введіть 0 (вимкнено) або число від %d до %d.";
+"err.invalid_opt" = "Введіть число від %d до %d.";
+"err.invalid_hex" = "Введіть шість шістнадцяткових цифр.";
+"err.invalid_image" = "Виберіть зображення PNG або JPEG до 12 МБ і 4096 × 4096 пікселів.";
+
+/* Fonts */
+"fonts.title" = "Шрифти";
+"fonts.preset.system" = "Системний";
+"fonts.preset.rounded" = "Округлий";
+"fonts.preset.serif" = "З засічками";
+"fonts.preset.monospaced" = "Моноширинний";
+"fonts.preset.quicksand" = "Quicksand";
+"fonts.preset.custom" = "Імпортований";
+"fonts.sec.presets" = "Набори";
+"fonts.sec.custom" = "Власний шрифт";
+"fonts.presets.footer" = "Застосовується в застосунках на UIKit. Усі набори підтримують кирилицю (Quicksand використовує Nunito для російської). Перезапустіть відкриті програми, щоб оновити.";
+"fonts.custom.footer" = "TTF або OTF до 16 МБ.";
+"fonts.import" = "Імпортувати TTF / OTF…";
+"fonts.remove" = "Прибрати шрифт";
+"fonts.sample" = "Abc 123 · Привіт, світе!";
+"fonts.err.title" = "Шрифт";
+"fonts.err.save" = "Не вдалося зберегти налаштування шрифтів.";
+"fonts.err.invalid" = "Виберіть справжній файл шрифту TTF або OTF до 16 МБ.";
+
+/* Apps Tab */
+"apps.springboard" = "Початковий екран (SpringBoard)";
+"apps.search_placeholder" = "Пошук програм або Bundle ID";
+"apps.sec.configured" = "Налаштовані";
+"apps.sec.add" = "Додати програму";
+"apps.footer.inherit" = "Невстановлені параметри успадковуються з глобальних налаштувань.";
+"apps.add_bundle" = "Додати за Bundle ID";
+"apps.reset_all" = "Скинути всі програми";
+"apps.summary.status_bar" = "Рядок стану";
+"apps.summary.name" = "Назва: %@";
+"apps.summary.font" = "Шрифт: %@";
+"apps.prompt_bundle.title" = "Bundle ID";
+"apps.prompt_bundle.msg" = "Наприклад: com.apple.mobilesafari або com.apple.Preferences";
+"apps.prompt_bundle.open" = "Відкрити";
+"apps.err.invalid_bundle" = "Введіть дійсний Bundle ID.";
+
+"app_detail.sec.status_bar" = "Рядок стану";
+"app_detail.sec.icon_font" = "Значок і шрифт";
+"app_detail.sec.notif" = "Сповіщення й тихі години";
+"app_detail.sec.actions" = "Дії та інформація";
+"app_detail.footer.bundle" = "Bundle ID: %@";
+"app_detail.footer.icon_font" = "Закрийте й відкрийте програму знову, щоб застосувати новий шрифт. Для перейменування значка може знадобитися перезапуск SpringBoard.";
+"app_detail.footer.notif" = "Фільтр чатів звіряє ключові слова через кому в заголовку, підзаголовку, повідомленні або ID гілки. Залиште порожнім, щоб приглушувати всі чати програми під час тихих годин.";
+"app_detail.footer.quiet_window" = "Активне вікно: %@ – %@";
+"app_detail.footer.quiet_overnight" = "Активне вікно: %@ – %@ (через ніч)";
+"app_detail.rename_icon" = "Перейменувати значок";
+"app_detail.rename_icon.msg" = "Залиште порожнім, щоб повернути стандартну назву на початковому екрані.";
+"app_detail.dnd" = "Не турбувати";
+"app_detail.quiet_hours" = "Тихі години";
+"app_detail.quiet_start" = "Початок тихих годин";
+"app_detail.quiet_end" = "Кінець тихих годин";
+"app_detail.chat_filter" = "Фільтр чатів";
+"app_detail.all_chats" = "Усі чати";
+"app_detail.info_schemes" = "Інформація та схеми";
+"app_detail.cold_start" = "Холодний запуск";
+"app_detail.cold_start.detail" = "Закрити · Кеш · Запустити";
+"app_detail.cold_start.failed" = "Не вдалося виконати холодний запуск.";
+"app_detail.reset_app" = "Скинути налаштування програми";
+"app_detail.reset_app.title" = "Скинути «%@»?";
+"app_detail.reset_app.msg" = "Усі власні налаштування рядка стану й шрифтів для цієї програми буде прибрано.";
+"app_detail.enabled_for" = "iOs20sS для %@";
+"app_detail.font_for" = "Шрифт для %@";
+"app_detail.err.save" = "Не вдалося зберегти налаштування.";
+"app_detail.time.overnight" = "Нічне вікно (%@ – %@)";
+"app_detail.time.window" = "Вікно: %@ – %@";
+
+/* Info Tab */
+"info.app_fallback" = "Інформація про програму";
+"info.sec.app" = "Програма";
+"info.footer.copy" = "Торкніться рядка, щоб скопіювати його значення.";
+"info.bundle_id" = "Bundle ID";
+"info.version" = "Версія";
+"info.build" = "Збірка";
+"info.min_ios" = "Мінімальна iOS";
+"info.sdk_name" = "Назва SDK";
+"info.sdk_build" = "Збірка SDK";
+"info.platform_name" = "Платформа";
+"info.platform_build" = "Збірка платформи";
+"info.executable" = "Виконуваний файл";
+"info.arch" = "Архітектура";
+"info.bundle_path" = "Шлях до пакета";
+"info.url_schemes" = "URL-схеми (%d)";
+"info.query_schemes" = "Схеми запитів (%d)";
+"info.sec.device" = "Пристрій";
+"info.device" = "Пристрій";
+"info.ios_version" = "Версія iOS";
+"info.uptime" = "Час роботи";
+"info.uptime_dhm" = "%d д %d год %d хв";
+"info.uptime_hm" = "%d год %d хв";
+"info.uptime_m" = "%d хв";
+"info.thermal" = "Тепловий стан";
+"info.thermal.nominal" = "Нормальний";
+"info.thermal.fair" = "Помірний";
+"info.thermal.serious" = "Серйозний";
+"info.thermal.critical" = "Критичний";
+"info.low_power" = "Режим енергозбереження";
+"info.battery" = "Акумулятор";
+"info.battery.charging" = "Заряджається";
+"info.battery.full" = "Повний";
+"info.battery.unplugged" = "Від’єднано";
+"info.jb_root" = "Корінь джейлбрейка";
+"info.jb_active" = "/var/jb (активно)";
+"info.jb_missing" = "Не знайдено";
+"info.master" = "iOs20sS Master";
+"info.overrides" = "Перевизначення для програм";
+"info.renamed_icons" = "Перейменовані значки";
+"info.active_font" = "Активний шрифт";
+"info.modules" = "Модулі";
+
+/* Control Center */
+"cc.title" = "Пункт керування";
+"cc.styling" = "Оформлення пункту керування";
+"cc.entry.footer" = "Кольори, RGB, шимер і відтінок для кнопок, модулів і повзунків пункту керування.";
+"cc.sec.general" = "Загальні";
+"cc.general.footer" = "Відкрийте пункт керування, щоб побачити результат. Перезапуск SpringBoard не потрібен.";
+"cc.enable" = "Увімкнути оформлення";
+"cc.sec.color" = "Колір і RGB";
+"cc.color.footer" = "Акцентний колір для значків, повзунків і відтінку модулів. Режим RGB використовує глобальні «Швидкість RGB» і «Палітра RGB». Значки залишаються білими для контрасту, доки не увімкнено «Кольорові значки».";
+"cc.colored_icons" = "Кольорові значки";
+"cc.sec.tint" = "Відтінок модулів";
+"cc.tint_opacity" = "Насиченість відтінку";
+"cc.tint.footer" = "Кольорове накладення поверх фону кожного модуля. 0% зберігає оригінальний матеріал.";
+"cc.sec.shimmer" = "Шимер";
+"cc.shimmer" = "Увімкнути шимер";
+"cc.shimmer_speed" = "Швидкість шимера";
+"cc.shimmer_strength" = "Яскравість шимера";
+"cc.shimmer.footer" = "Діагональний відблиск проходить по кожному модулю. Швидкість — тривалість одного проходу в секундах.";
+"cc.reset" = "Скинути оформлення пункту керування";
+"cc.reset.title" = "Скинути оформлення пункту керування?";
+"cc.reset.msg" = "Налаштування кольору, RGB, шимера й відтінку повернуться до типових значень.";
+"cc.reset.failed" = "Не вдалося скинути налаштування пункту керування.";
+
+/* Ad Block */
+"adblock.sec" = "Блокування реклами";
+"adblock.enable" = "Увімкнути блокування реклами";
+"adblock.footer" = "Блокує рекламу й трекери в усій системі за об’єднаним списком AdAway, StevenBlack і Pete Lowe (85 943 домени). Діє в програмах і Safari одразу, без перезапуску SpringBoard. Програми з власним DNS-over-HTTPS можуть і далі показувати рекламу.";

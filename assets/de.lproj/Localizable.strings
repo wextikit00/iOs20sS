@@ -29,10 +29,21 @@
 "lang.title" = "Sprache";
 "lang.system" = "System";
 "lang.footer" = "Wird sofort ohne Neustart der App übernommen.";
+
 /* Theme */
 "theme.section" = "Darstellung";
-"theme.title" = "Design";
-"theme.footer" = "Akzentfarbe für Buttons, Schalter und Hervorhebungen in der gesamten App.";
+"theme.title" = "Farbthema";
+"theme.footer" = "Ändert die Akzentfarbe in der App.";
+"theme.blue" = "Blau";
+"theme.indigo" = "Indigo";
+"theme.purple" = "Lila";
+"theme.pink" = "Pink";
+"theme.red" = "Rot";
+"theme.orange" = "Orange";
+"theme.green" = "Grün";
+"theme.mint" = "Minze";
+"theme.teal" = "Petrol";
+"theme.mono" = "Monochrom";
 
 /* Tabs */
 "tab.tweaks" = "Tweaks";
@@ -299,7 +310,7 @@
 "fonts.preset.custom" = "Importiert";
 "fonts.sec.presets" = "Vorlagen";
 "fonts.sec.custom" = "Eigene Schrift";
-"fonts.presets.footer" = "Gilt in UIKit-Apps. Für Kyrillisch nutzt Quicksand Nunito. Laufende Apps zum Aktualisieren neu öffnen.";
+"fonts.presets.footer" = "Alle integrierten Schriften unterstützen Kyrillisch (Quicksand nutzt Nunito). Laufende Apps zum Aktualisieren neu öffnen.";
 "fonts.custom.footer" = "TTF oder OTF bis 16 MB.";
 "fonts.import" = "TTF / OTF importieren…";
 "fonts.remove" = "Schrift entfernen";

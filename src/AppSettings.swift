@@ -658,7 +658,7 @@ final class PerAppDetailController: UITableViewController {
             cell.textLabel?.text = L10n.tr(path.row == 0 ? "app_detail.dnd" : "app_detail.quiet_hours")
             let sw = UISwitch()
             sw.isOn = store.isOverridden(key) ? store.bool(key) : false
-            sw.onTintColor = AppTheme.selected.color
+            sw.onTintColor = AppTheme.current.switchTintColor
             sw.addAction(UIAction { [weak self, weak sw] _ in
                 guard let self, let sw else { return }
                 self.run { try self.store.set(sw.isOn, for: key) }

@@ -29,10 +29,21 @@
 "lang.title" = "Język";
 "lang.system" = "Systemowy";
 "lang.footer" = "Zmiana języka działa od razu, bez restartu aplikacji.";
+
 /* Theme */
 "theme.section" = "Wygląd";
 "theme.title" = "Motyw";
-"theme.footer" = "Kolor akcentu przycisków, przełączników i wyróżnień w całej aplikacji.";
+"theme.footer" = "Ustawia kolor akcentu w całej aplikacji.";
+"theme.blue" = "Niebieski";
+"theme.indigo" = "Indygo";
+"theme.purple" = "Fioletowy";
+"theme.pink" = "Różowy";
+"theme.red" = "Czerwony";
+"theme.orange" = "Pomarańczowy";
+"theme.green" = "Zielony";
+"theme.mint" = "Miętowy";
+"theme.teal" = "Morski";
+"theme.mono" = "Monochromatyczny";
 
 /* Tabs */
 "tab.tweaks" = "Tweaki";
@@ -299,7 +310,7 @@
 "fonts.preset.custom" = "Zaimportowana";
 "fonts.sec.presets" = "Presety";
 "fonts.sec.custom" = "Własna czcionka";
-"fonts.presets.footer" = "Działa w aplikacjach UIKit. Dla cyrylicy Quicksand używa Nunito. Uruchom aplikacje ponownie, by odświeżyć.";
+"fonts.presets.footer" = "Wszystkie wbudowane czcionki obsługują cyrylicę (Quicksand używa Nunito). Uruchom aplikacje ponownie, by odświeżyć.";
 "fonts.custom.footer" = "TTF lub OTF do 16 MB.";
 "fonts.import" = "Importuj TTF / OTF…";
 "fonts.remove" = "Usuń czcionkę";

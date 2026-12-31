@@ -29,10 +29,21 @@
 "lang.title" = "Langue";
 "lang.system" = "Système";
 "lang.footer" = "Appliqué immédiatement sans redémarrer l’app.";
+
 /* Theme */
 "theme.section" = "Apparence";
 "theme.title" = "Thème";
-"theme.footer" = "Couleur d’accent pour les boutons, interrupteurs et sélections dans toute l’app.";
+"theme.footer" = "Change la couleur d’accentuation dans l’app.";
+"theme.blue" = "Bleu";
+"theme.indigo" = "Indigo";
+"theme.purple" = "Violet";
+"theme.pink" = "Rose";
+"theme.red" = "Rouge";
+"theme.orange" = "Orange";
+"theme.green" = "Vert";
+"theme.mint" = "Menthe";
+"theme.teal" = "Sarcelle";
+"theme.mono" = "Monochrome";
 
 /* Tabs */
 "tab.tweaks" = "Tweaks";
@@ -299,7 +310,7 @@
 "fonts.preset.custom" = "Importée";
 "fonts.sec.presets" = "Préréglages";
 "fonts.sec.custom" = "Police perso";
-"fonts.presets.footer" = "S’applique aux apps UIKit. Quicksand utilise Nunito pour le cyrillique. Rouvrez les apps actives pour actualiser.";
+"fonts.presets.footer" = "Toutes les polices intégrées gèrent le cyrillique (Quicksand utilise Nunito). Rouvrez les apps actives pour actualiser.";
 "fonts.custom.footer" = "TTF ou OTF jusqu’à 16 Mo.";
 "fonts.import" = "Importer TTF / OTF…";
 "fonts.remove" = "Supprimer la police";

@@ -29,10 +29,21 @@
 "lang.title" = "Language";
 "lang.system" = "System";
 "lang.footer" = "Changes apply right away.";
+
 /* Theme */
 "theme.section" = "Appearance";
 "theme.title" = "Theme";
-"theme.footer" = "Accent color for buttons, switches, and highlights across the app.";
+"theme.footer" = "Sets the accent color across the app.";
+"theme.blue" = "Blue";
+"theme.indigo" = "Indigo";
+"theme.purple" = "Purple";
+"theme.pink" = "Pink";
+"theme.red" = "Red";
+"theme.orange" = "Orange";
+"theme.green" = "Green";
+"theme.mint" = "Mint";
+"theme.teal" = "Teal";
+"theme.mono" = "Monochrome";
 
 /* Tabs */
 "tab.tweaks" = "Tweaks";
@@ -299,7 +310,7 @@
 "fonts.preset.custom" = "Imported";
 "fonts.sec.presets" = "Presets";
 "fonts.sec.custom" = "Custom Font";
-"fonts.presets.footer" = "Applies across UIKit apps. Quicksand falls back to Nunito for Cyrillic. Reopen running apps to refresh.";
+"fonts.presets.footer" = "Applies across UIKit apps. All presets support Cyrillic (Quicksand uses Nunito for Russian). Reopen running apps to refresh.";
 "fonts.custom.footer" = "TTF or OTF up to 16 MB.";
 "fonts.import" = "Import TTF / OTF…";
 "fonts.remove" = "Remove Font";

@@ -835,7 +835,7 @@ final class SettingsController: UITableViewController,
         cell.textLabel?.text = title
         let control = UISwitch()
         control.isOn = store.bool(key)
-        control.onTintColor = AppTheme.selected.color
+        control.onTintColor = AppTheme.current.switchTintColor
         control.accessibilityIdentifier = key
         control.accessibilityLabel = title
         control.addAction(UIAction { [weak self, weak control] _ in
@@ -1177,7 +1177,7 @@ final class SettingsController: UITableViewController,
         case .theme:
             cell.textLabel?.text = L10n.tr("theme.title")
             cell.imageView?.image = UIImage(systemName: "paintpalette")
-            cell.detailTextLabel?.text = AppTheme.selected.title
+            cell.detailTextLabel?.text = AppTheme.current.title
             cell.accessoryType = .disclosureIndicator
         case .alarmLevel:
             cell.textLabel?.text = L10n.tr("tweaks.alarm_level")
@@ -1185,10 +1185,9 @@ final class SettingsController: UITableViewController,
             cell.detailTextLabel?.text = "\(clampedAlarmPercent())%"
             cell.accessoryType = .disclosureIndicator
         case .controlCenterSettings:
-            cell.textLabel?.text = L10n.tr("cc.styling")
-            cell.imageView?.image = UIImage(systemName: "switch.2")
-            cell.detailTextLabel?.text = L10n.tr(store.bool("CCEnabled") ? "common.on" : "common.off")
-            cell.accessoryType = .disclosureIndicator
+            return centeredValueCell(title: L10n.tr("cc.styling"),
+                                     symbol: "switch.2",
+                                     detail: L10n.tr(store.bool("CCEnabled") ? "common.on" : "common.off"))
         case .resetControlCenter:
             cell.textLabel?.text = L10n.tr("cc.reset")
             cell.textLabel?.textColor = .systemRed
@@ -2050,6 +2049,45 @@ final class SettingsController: UITableViewController,
         present(alert, animated: true)
     }
 
+    private func centeredValueCell(title: String, symbol: String, detail: String) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.selectionStyle = .default
+        cell.accessoryType = .disclosureIndicator
+        let icon = UIImageView(image: UIImage(systemName: symbol))
+        icon.tintColor = view.tintColor
+        icon.contentMode = .scaleAspectFit
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            icon.widthAnchor.constraint(equalToConstant: 24),
+            icon.heightAnchor.constraint(equalToConstant: 24)
+        ])
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = .preferredFont(forTextStyle: .body)
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.numberOfLines = 0
+        let detailLabel = UILabel()
+        detailLabel.text = detail
+        detailLabel.font = .preferredFont(forTextStyle: .body)
+        detailLabel.textColor = .secondaryLabel
+        detailLabel.numberOfLines = 1
+        detailLabel.setContentHuggingPriority(.required, for: .horizontal)
+        detailLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let stack = UIStackView(arrangedSubviews: [icon, titleLabel, detailLabel])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -4),
+            stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 10),
+            stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10)
+        ])
+        return cell
+    }
+
     private func ccSliderCell(title: String, key: String, range: ClosedRange<Double>, initial: Double,
                               format: @escaping (Double) -> String) -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
@@ -2233,11 +2271,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applyTheme() {
-        let color = AppTheme.selected.color
-        UIView.appearance().tintColor = color
-        window?.tintColor = color
+        let theme = AppTheme.current
+        AppTheme.apply(to: window)
+        UIView.appearance().tintColor = theme.tintColor
         guard let tabs = window?.rootViewController as? UITabBarController else { return }
-        tabs.tabBar.tintColor = color
+        tabs.tabBar.tintColor = theme.tintColor
         for case let navigation as UINavigationController in tabs.viewControllers ?? [] {
             for controller in navigation.viewControllers where controller.isViewLoaded {
                 if let table = (controller as? UITableViewController)?.tableView {
@@ -2248,16 +2286,21 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         }
     }
 
-    func reloadUI(selectedTab: Int) {
+    func reloadUI(selectedTab: Int, pushThemePicker: Bool = false) {
         guard let window else { return }
         if let presented = window.rootViewController?.presentedViewController {
             presented.dismiss(animated: false)
         }
         let tabs = buildTabs()
-        tabs.selectedIndex = min(selectedTab, (tabs.viewControllers?.count ?? 1) - 1)
+        let index = min(selectedTab, (tabs.viewControllers?.count ?? 1) - 1)
+        tabs.selectedIndex = index
         window.rootViewController = tabs
         window.makeKeyAndVisible()
         applyTheme()
+        if pushThemePicker,
+           let navigation = tabs.viewControllers?[index] as? UINavigationController {
+            navigation.pushViewController(ThemePickerController(), animated: false)
+        }
     }
 
     func application(_ application: UIApplication,
