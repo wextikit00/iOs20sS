@@ -18,7 +18,7 @@
 "common.auto" = "Авто";
 "common.inherit_global" = "Как в глобальных";
 "common.global" = "Глобальные";
-"common.styled_count" = "Настроено: %d";
+"common.styled_count" = "Стилей: %d";
 "common.custom_count" = "Своих: %d";
 "unit.sec" = "с";
 "unit.pt" = "пт";
@@ -29,6 +29,10 @@
 "lang.title" = "Язык";
 "lang.system" = "Как в системе";
 "lang.footer" = "Применяется сразу, без перезапуска.";
+/* Theme */
+"theme.section" = "Оформление";
+"theme.title" = "Тема";
+"theme.footer" = "Цвет акцента для кнопок, переключателей и выделений во всём приложении.";
 
 /* Tabs */
 "tab.tweaks" = "Твики";
@@ -95,6 +99,7 @@
 "tweaks.hide_dots" = "Скрыть точки страниц";
 "tweaks.hide_badges" = "Скрыть бейджи приложений";
 "tweaks.transparent_dock" = "Прозрачный док";
+"tweaks.hide_dock" = "Скрыть док";
 "tweaks.transparent_folders" = "Прозрачные папки";
 "tweaks.disable_spotlight" = "Отключить Spotlight";
 "tweaks.disable_today" = "Отключить «Сегодня»";
@@ -107,10 +112,12 @@
 
 "tweaks.sec.battery" = "Батарея";
 "tweaks.rgb_battery" = "RGB-батарея";
+"tweaks.hide_battery_percent" = "Скрыть процент батареи";
 
 "tweaks.sec.alarm" = "Будильник";
-"tweaks.alarm.footer" = "Выставляет громкость на максимум и усиливает сигнал 2× с мягким лимитером. Для DRM-треков меняется только громкость.";
-"tweaks.alarm_boost" = "Будильник 200%";
+"tweaks.alarm.footer" = "Выставляет громкость на максимум и усиливает сигнал на выбранном уровне с мягким лимитером. Для DRM-треков меняется только громкость.";
+"tweaks.alarm_boost" = "Усиление будильника";
+"tweaks.alarm_level" = "Уровень усиления";
 
 "tweaks.sec.notif" = "Уведомления";
 "tweaks.notif.footer" = "Не беспокоить и тихие часы настраиваются во вкладке «Приложения».";
@@ -161,6 +168,31 @@
 "style.rgb_speed.msg" = "Выберите скорость анимации или задайте интервал от 0,04 до 0,30 с.";
 "style.rgb_speed.custom_title" = "Скорость RGB (с)";
 "style.rgb_speed.custom_msg" = "От 0,04 (быстрее) до 0,30 (медленнее). По умолчанию 0,12.";
+"style.rgb_palette" = "Палитра RGB";
+"style.rgb_palette.rainbow" = "Радуга";
+"style.rgb_palette.pastel" = "Пастель";
+"style.rgb_palette.warm" = "Тёплая";
+
+/* Updates */
+"updates.sec.title" = "Обновления";
+"updates.row.status" = "Статус";
+"updates.row.check" = "Проверить обновления";
+"updates.row.sileo" = "Открыть в Sileo";
+"updates.row.release" = "Открыть релиз";
+"updates.status.idle" = "Не проверялось";
+"updates.status.checking" = "Проверка…";
+"updates.status.up_to_date" = "Актуальная версия";
+"updates.status.available" = "Доступно: %@";
+"updates.status.failed" = "Не удалось проверить";
+"updates.footer.auto" = "Автопроверка APT-репозитория раз в сутки.";
+"updates.footer.checked" = "Последняя проверка: %@";
+
+/* About links */
+"about.source" = "Исходный код";
+"about.issue" = "Сообщить об ошибке";
+"about.license" = "Лицензия";
+"about.license.msg" = "Код и документация распространяются под лицензией MIT (© 2026 Wextikit). Название и логотип iOs20sS не покрываются MIT. Шрифты Quicksand и Nunito — под SIL OFL 1.1.";
+"about.license.open" = "Открыть LICENSE на GitHub";
 
 "style.sec.fonts" = "Шрифты";
 "style.font" = "Шрифт";
@@ -193,7 +225,7 @@
 "settings.sec.backup" = "Резервные копии";
 "settings.backup.footer" = "Копия автоматически сохраняется в Application Support.";
 "settings.backup.save" = "Сохранить копию";
-"settings.backup.restore" = "Восстановить копию";
+"settings.backup.restore" = "Восстановить";
 "settings.backup.export" = "Экспорт в Файлы";
 "settings.backup.import" = "Импорт из Файлов";
 "settings.sec.system" = "Система";
@@ -301,7 +333,7 @@
 "app_detail.footer.notif" = "Фильтр чатов ищет ключевые слова через запятую в заголовке, подзаголовке, тексте или thread ID. Если пусто — глушатся все чаты в тихие часы.";
 "app_detail.footer.quiet_window" = "Активное окно: %@ – %@";
 "app_detail.footer.quiet_overnight" = "Активное окно: %@ – %@ (через полночь)";
-"app_detail.rename_icon" = "Переименовать иконку";
+"app_detail.rename_icon" = "Имя иконки";
 "app_detail.rename_icon.msg" = "Оставьте пустым, чтобы вернуть стандартное название.";
 "app_detail.dnd" = "Не беспокоить";
 "app_detail.quiet_hours" = "Тихие часы";

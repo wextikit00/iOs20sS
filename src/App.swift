@@ -378,10 +378,12 @@ final class SettingsController: UITableViewController,
         case toggle(String, String)
         case presetClean, presetMinimal
         case indicatorList, duoSettings, fontSettings, indicator(Indicator)
-        case notifIconRadius, notifAutoHide, rgbSpeed
+        case notifIconRadius, notifAutoHide, rgbSpeed, rgbPalette
         case color, colorSwatches, scale, horizontal, vertical, carrierName, pickImage, removeImage
         case backupSave, backupRestore, backupExport, backupImport
-        case respring, language
+        case updateStatus, updateCheck, updateOpenSileo, updateOpenRelease
+        case linkSource, linkIssue, linkLicense
+        case respring, language, theme, alarmLevel
         case resetIndicator, resetGlobal, resetApps, reset
         case info(String, String)
     }
@@ -438,6 +440,7 @@ final class SettingsController: UITableViewController,
     private var previewRGBPhase: Double = 0
     private var previewRGBTick: CFTimeInterval = 0
     private var previewApplyColor: ((UIColor) -> Void)?
+    private var updateObserver: NSObjectProtocol?
 
     private var indicator: Indicator? {
         if case .indicator(let indicator) = page { return indicator }
@@ -489,6 +492,9 @@ final class SettingsController: UITableViewController,
 
     deinit {
         stopPreviewRGB()
+        if let updateObserver {
+            NotificationCenter.default.removeObserver(updateObserver)
+        }
     }
 
     @available(*, unavailable)
@@ -501,6 +507,17 @@ final class SettingsController: UITableViewController,
         navigationItem.backButtonDisplayMode = .minimal
         if case .ui = page {
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: L10n.tr("common.respring"), style: .plain, target: self, action: #selector(confirmRespring))
+        }
+        if case .settings = page {
+            updateObserver = NotificationCenter.default.addObserver(
+                forName: UpdateChecker.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self, self.isViewLoaded else { return }
+                self.tableView.reloadData()
+            }
+            UpdateChecker.shared.checkIfNeeded()
         }
         updatePreview()
     }
@@ -537,6 +554,28 @@ final class SettingsController: UITableViewController,
         return String(format: "%@ · %.2f %@", locale: L10n.locale, speedName, interval, suffix)
     }
 
+    private func colorForRGBPhase(_ phase: Double) -> UIColor {
+        let palette = store.string("RGBPalette")
+        switch palette {
+        case "pastel":
+            return UIColor(hue: CGFloat(phase), saturation: 0.42, brightness: 1.0, alpha: 1.0)
+        case "warm":
+            let t = 0.5 - 0.5 * cos(phase * 2.0 * .pi)
+            let hue = (-0.08 + 0.22 * t + 1.0).truncatingRemainder(dividingBy: 1.0)
+            return UIColor(hue: CGFloat(hue), saturation: 0.85, brightness: 1.0, alpha: 1.0)
+        default:
+            return UIColor(hue: CGFloat(phase), saturation: 0.84, brightness: 1.0, alpha: 1.0)
+        }
+    }
+
+    private func rgbPaletteTitle(_ raw: String? = nil) -> String {
+        switch raw ?? store.string("RGBPalette") {
+        case "pastel": return L10n.tr("style.rgb_palette.pastel")
+        case "warm": return L10n.tr("style.rgb_palette.warm")
+        default: return L10n.tr("style.rgb_palette.rainbow")
+        }
+    }
+
     private func stopPreviewRGB() {
         previewRGBTimer?.invalidate()
         previewRGBTimer = nil
@@ -551,7 +590,7 @@ final class SettingsController: UITableViewController,
         let now = CACurrentMediaTime()
         previewRGBPhase = (now.truncatingRemainder(dividingBy: 4.5)) / 4.5
         previewRGBTick = now
-        apply(UIColor(hue: CGFloat(previewRGBPhase), saturation: 0.84, brightness: 1, alpha: 1))
+        apply(colorForRGBPhase(previewRGBPhase))
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             guard let self, let applyColor = self.previewApplyColor else { return }
             let t = CACurrentMediaTime()
@@ -559,7 +598,7 @@ final class SettingsController: UITableViewController,
             self.previewRGBTick = t
             let cycle = 4.5 * (interval / 0.12)
             self.previewRGBPhase = (self.previewRGBPhase + dt / cycle).truncatingRemainder(dividingBy: 1.0)
-            applyColor(UIColor(hue: CGFloat(self.previewRGBPhase), saturation: 0.84, brightness: 1, alpha: 1))
+            applyColor(self.colorForRGBPhase(self.previewRGBPhase))
         }
         timer.tolerance = min(0.03, interval * 0.25)
         RunLoop.main.add(timer, forMode: .common)
@@ -584,6 +623,7 @@ final class SettingsController: UITableViewController,
                             .toggle(L10n.tr("tweaks.hide_dots"), "HidePageDots"),
                             .toggle(L10n.tr("tweaks.hide_badges"), "HideBadges"),
                             .toggle(L10n.tr("tweaks.transparent_dock"), "HideDockBackground"),
+                            .toggle(L10n.tr("tweaks.hide_dock"), "HideDock"),
                             .toggle(L10n.tr("tweaks.transparent_folders"), "TransparentFolders"),
                             .toggle(L10n.tr("tweaks.disable_spotlight"), "DisableSpotlight"),
                             .toggle(L10n.tr("tweaks.disable_today"), "DisableTodayView"),
@@ -596,10 +636,16 @@ final class SettingsController: UITableViewController,
                             .toggle(L10n.tr("tweaks.double_tap_wake"), "DoubleTapToWake")
                         ]),
                 Section(title: L10n.tr("tweaks.sec.battery"),
-                        rows: [.toggle(L10n.tr("tweaks.rgb_battery"), "BatteryRGB")]),
+                        rows: [
+                            .toggle(L10n.tr("tweaks.rgb_battery"), "BatteryRGB"),
+                            .toggle(L10n.tr("tweaks.hide_battery_percent"), "BatteryHidePercent")
+                        ]),
                 Section(title: L10n.tr("tweaks.sec.alarm"),
                         footer: L10n.tr("tweaks.alarm.footer"),
-                        rows: [.toggle(L10n.tr("tweaks.alarm_boost"), "AlarmBoostEnabled")]),
+                        rows: [
+                            .toggle(L10n.tr("tweaks.alarm_boost"), "AlarmBoostEnabled"),
+                            .alarmLevel
+                        ]),
                 Section(title: L10n.tr("tweaks.sec.notif"),
                         footer: L10n.tr("tweaks.notif.footer"),
                         rows: [
@@ -633,7 +679,8 @@ final class SettingsController: UITableViewController,
                             .toggle(L10n.tr("style.smooth_fades"), "StatusBarAnimations"),
                             .toggle(L10n.tr("style.net_pulse"), "NetworkPulse"),
                             .toggle(L10n.tr("style.live_speed"), "ShowNetworkSpeed"),
-                            .rgbSpeed
+                            .rgbSpeed,
+                            .rgbPalette
                         ]),
                 Section(title: L10n.tr("style.sec.fonts"),
                         footer: L10n.tr("style.fonts.footer"),
@@ -654,6 +701,17 @@ final class SettingsController: UITableViewController,
             ]
         case .settings:
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+            var updateRows: [Row] = [.updateStatus, .updateCheck]
+            if UpdateChecker.shared.availableVersion != nil {
+                updateRows.append(.updateOpenSileo)
+                updateRows.append(.updateOpenRelease)
+            }
+            let updateFooter: String
+            if let date = UpdateChecker.shared.lastCheckedDate {
+                updateFooter = L10n.fmt("updates.footer.checked", Self.formatBackupDate(date))
+            } else {
+                updateFooter = L10n.tr("updates.footer.auto")
+            }
             return [
                 Section(title: L10n.tr("settings.sec.backup"),
                         footer: L10n.tr("settings.backup.footer"),
@@ -661,16 +719,25 @@ final class SettingsController: UITableViewController,
                 Section(title: L10n.tr("lang.title"),
                         footer: L10n.tr("lang.footer"),
                         rows: [.language]),
+                Section(title: L10n.tr("theme.section"),
+                        footer: L10n.tr("theme.footer"),
+                        rows: [.theme]),
                 Section(title: L10n.tr("settings.sec.system"),
                         rows: [.respring]),
                 Section(title: L10n.tr("settings.sec.reset"),
                         rows: [.resetGlobal, .resetApps, .reset]),
+                Section(title: L10n.tr("updates.sec.title"),
+                        footer: updateFooter,
+                        rows: updateRows),
                 Section(title: L10n.tr("settings.sec.about"),
                         rows: [
                             .info(L10n.tr("settings.about.author"), "Wextikit"),
                             .info(L10n.tr("settings.about.version"), version),
                             .info(L10n.tr("settings.about.target"), "iOS 16.7.4 · Dopamine"),
-                            .info(L10n.tr("settings.about.modules"), L10n.tr("settings.about.modules_value"))
+                            .info(L10n.tr("settings.about.modules"), L10n.tr("settings.about.modules_value")),
+                            .linkSource,
+                            .linkIssue,
+                            .linkLicense
                         ])
             ]
         case .indicators:
@@ -683,7 +750,10 @@ final class SettingsController: UITableViewController,
             }
             if item.key == "Alarm" && !store.isPerApp {
                 result.append(Section(title: L10n.tr("style.sec.sound"),
-                                      rows: [.toggle(L10n.tr("tweaks.alarm_boost"), "AlarmBoostEnabled")]))
+                                      rows: [
+                                        .toggle(L10n.tr("tweaks.alarm_boost"), "AlarmBoostEnabled"),
+                                        .alarmLevel
+                                      ]))
             }
             var options: [Row] = isCarrier ? [.carrierName] : [.color, .colorSwatches, .scale, .horizontal, .vertical]
             options.append(.toggle(L10n.tr("style.rgb_mode"), item.key + "RGB"))
@@ -705,6 +775,7 @@ final class SettingsController: UITableViewController,
         cell.textLabel?.text = title
         let control = UISwitch()
         control.isOn = store.bool(key)
+        control.onTintColor = AppTheme.selected.color
         control.accessibilityIdentifier = key
         control.accessibilityLabel = title
         control.addAction(UIAction { [weak self, weak control] _ in
@@ -828,6 +899,70 @@ final class SettingsController: UITableViewController,
                 stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -9)
             ])
             cell.accessoryType = .none
+        case .rgbPalette:
+            cell.textLabel?.text = L10n.tr("style.rgb_palette")
+            cell.imageView?.image = UIImage(systemName: "paintpalette")
+            cell.detailTextLabel?.text = rgbPaletteTitle()
+            cell.accessoryType = .disclosureIndicator
+        case .updateStatus:
+            cell.textLabel?.text = L10n.tr("updates.row.status")
+            cell.selectionStyle = .none
+            cell.accessoryType = .none
+            switch UpdateChecker.shared.state {
+            case .idle:
+                cell.detailTextLabel?.text = L10n.tr("updates.status.idle")
+                cell.detailTextLabel?.textColor = .secondaryLabel
+            case .checking:
+                cell.detailTextLabel?.text = L10n.tr("updates.status.checking")
+                cell.detailTextLabel?.textColor = .secondaryLabel
+            case .upToDate:
+                cell.detailTextLabel?.text = L10n.tr("updates.status.up_to_date")
+                cell.detailTextLabel?.textColor = .systemGreen
+            case .updateAvailable(let ver):
+                cell.detailTextLabel?.text = L10n.fmt("updates.status.available", ver)
+                cell.detailTextLabel?.textColor = view.tintColor
+            case .failed:
+                cell.detailTextLabel?.text = L10n.tr("updates.status.failed")
+                cell.detailTextLabel?.textColor = .systemOrange
+            }
+        case .updateCheck:
+            let checking = UpdateChecker.shared.state == .checking
+            cell.textLabel?.text = L10n.tr("updates.row.check")
+            cell.textLabel?.textColor = checking ? .tertiaryLabel : view.tintColor
+            cell.imageView?.image = UIImage(systemName: "arrow.triangle.2.circlepath")
+            cell.selectionStyle = checking ? .none : .default
+            if checking {
+                let spinner = UIActivityIndicatorView(style: .medium)
+                spinner.startAnimating()
+                cell.accessoryView = spinner
+                cell.accessoryType = .none
+            } else {
+                cell.accessoryView = nil
+                cell.accessoryType = .none
+            }
+        case .updateOpenSileo:
+            cell.textLabel?.text = L10n.tr("updates.row.sileo")
+            cell.textLabel?.textColor = view.tintColor
+            cell.imageView?.image = UIImage(systemName: "shippingbox")
+            cell.accessoryType = .disclosureIndicator
+        case .updateOpenRelease:
+            cell.textLabel?.text = L10n.tr("updates.row.release")
+            cell.textLabel?.textColor = view.tintColor
+            cell.imageView?.image = UIImage(systemName: "safari")
+            cell.accessoryType = .disclosureIndicator
+        case .linkSource:
+            cell.textLabel?.text = L10n.tr("about.source")
+            cell.imageView?.image = UIImage(systemName: "chevron.left.forwardslash.chevron.right")
+            cell.accessoryType = .disclosureIndicator
+        case .linkIssue:
+            cell.textLabel?.text = L10n.tr("about.issue")
+            cell.imageView?.image = UIImage(systemName: "exclamationmark.bubble")
+            cell.accessoryType = .disclosureIndicator
+        case .linkLicense:
+            cell.textLabel?.text = L10n.tr("about.license")
+            cell.imageView?.image = UIImage(systemName: "doc.text")
+            cell.detailTextLabel?.text = "MIT · OFL"
+            cell.accessoryType = .disclosureIndicator
         case .color:
             cell.textLabel?.text = L10n.tr("style.color")
             let hex = store.string(key("Color"))
@@ -961,6 +1096,8 @@ final class SettingsController: UITableViewController,
             cell.textLabel?.textColor = view.tintColor
             cell.imageView?.image = UIImage(systemName: "arrow.counterclockwise")
             cell.detailTextLabel?.text = backupTimestampText()
+            cell.detailTextLabel?.adjustsFontSizeToFitWidth = true
+            cell.detailTextLabel?.minimumScaleFactor = 0.8
             cell.accessoryType = .none
         case .backupExport:
             cell.textLabel?.text = L10n.tr("settings.backup.export")
@@ -976,6 +1113,16 @@ final class SettingsController: UITableViewController,
             cell.textLabel?.text = L10n.tr("lang.title")
             cell.imageView?.image = UIImage(systemName: "globe")
             cell.detailTextLabel?.text = L10n.selectedLanguage.title
+            cell.accessoryType = .disclosureIndicator
+        case .theme:
+            cell.textLabel?.text = L10n.tr("theme.title")
+            cell.imageView?.image = UIImage(systemName: "paintpalette")
+            cell.detailTextLabel?.text = AppTheme.selected.title
+            cell.accessoryType = .disclosureIndicator
+        case .alarmLevel:
+            cell.textLabel?.text = L10n.tr("tweaks.alarm_level")
+            cell.imageView?.image = UIImage(systemName: "speaker.wave.3")
+            cell.detailTextLabel?.text = "\(clampedAlarmPercent())%"
             cell.accessoryType = .disclosureIndicator
         case .respring:
             cell.textLabel?.text = L10n.tr("common.respring")
@@ -1018,6 +1165,10 @@ final class SettingsController: UITableViewController,
             confirmApplyPreset(minimal: true)
         case .language:
             pickLanguage()
+        case .theme:
+            navigationController?.pushViewController(ThemePickerController(), animated: true)
+        case .alarmLevel:
+            pickAlarmLevel()
         case .respring:
             confirmRespring()
         case .indicatorList:
@@ -1034,6 +1185,28 @@ final class SettingsController: UITableViewController,
             editNotifAutoHide()
         case .rgbSpeed:
             pickRGBSpeed()
+        case .rgbPalette:
+            pickRGBPalette()
+        case .updateStatus:
+            return
+        case .updateCheck:
+            if UpdateChecker.shared.state != .checking {
+                UpdateChecker.shared.checkNow()
+            }
+        case .updateOpenSileo:
+            UIApplication.shared.open(UpdateChecker.sileoSourceURL, options: [:]) { success in
+                if !success {
+                    UIApplication.shared.open(UpdateChecker.latestReleaseURL, options: [:], completionHandler: nil)
+                }
+            }
+        case .updateOpenRelease:
+            UIApplication.shared.open(UpdateChecker.latestReleaseURL, options: [:], completionHandler: nil)
+        case .linkSource:
+            UIApplication.shared.open(UpdateChecker.sourceCodeURL, options: [:], completionHandler: nil)
+        case .linkIssue:
+            UIApplication.shared.open(UpdateChecker.issuesURL, options: [:], completionHandler: nil)
+        case .linkLicense:
+            showLicenseInfo()
         case .color:
             editColor(key("Color"))
         case .scale:
@@ -1102,12 +1275,46 @@ final class SettingsController: UITableViewController,
             let label = lang == current ? "✓ \(lang.title)" : lang.title
             sheet.addAction(UIAlertAction(title: label, style: .default) { _ in
                 guard L10n.selectedLanguage != lang else { return }
-                L10n.selectedLanguage = lang
-                (UIApplication.shared.delegate as? AppDelegate)?.reloadUI(selectedTab: 4)
+                DispatchQueue.main.async {
+                    L10n.selectedLanguage = lang
+                    (UIApplication.shared.delegate as? AppDelegate)?.reloadUI(selectedTab: 4)
+                }
             })
         }
         sheet.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
         present(sheet, animated: true)
+    }
+
+    private func pickRGBPalette() {
+        let sheet = UIAlertController(title: L10n.tr("style.rgb_palette"), message: nil, preferredStyle: .actionSheet)
+        let current = store.string("RGBPalette").isEmpty ? "rainbow" : store.string("RGBPalette")
+        let options: [(id: String, key: String)] = [
+            ("rainbow", "style.rgb_palette.rainbow"),
+            ("pastel", "style.rgb_palette.pastel"),
+            ("warm", "style.rgb_palette.warm")
+        ]
+        for option in options {
+            let name = L10n.tr(option.key)
+            let label = option.id == current ? "✓ \(name)" : name
+            sheet.addAction(UIAlertAction(title: label, style: .default) { [weak self] _ in
+                self?.save(option.id, for: "RGBPalette")
+            })
+        }
+        sheet.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+        present(sheet, animated: true)
+    }
+
+    private func showLicenseInfo() {
+        let alert = UIAlertController(
+            title: L10n.tr("about.license"),
+            message: L10n.tr("about.license.msg"),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: L10n.tr("about.license.open"), style: .default) { _ in
+            UIApplication.shared.open(UpdateChecker.licenseURL, options: [:], completionHandler: nil)
+        })
+        alert.addAction(UIAlertAction(title: L10n.tr("common.ok"), style: .cancel))
+        present(alert, animated: true)
     }
 
     private func pickRGBSpeed() {
@@ -1141,6 +1348,25 @@ final class SettingsController: UITableViewController,
                 self.save(self.clampedRGBSpeed(value), for: "RGBSpeed")
             }
         })
+        sheet.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+        present(sheet, animated: true)
+    }
+
+    private func clampedAlarmPercent(_ raw: Int? = nil) -> Int {
+        let value = raw ?? Int(store.number("AlarmBoostLevel", default: 200).rounded())
+        let allowed = [150, 200, 300]
+        return allowed.min(by: { abs($0 - value) < abs($1 - value) }) ?? 200
+    }
+
+    private func pickAlarmLevel() {
+        let sheet = UIAlertController(title: L10n.tr("tweaks.alarm_level"), message: nil, preferredStyle: .actionSheet)
+        let current = clampedAlarmPercent()
+        for level in [150, 200, 300] {
+            let mark = level == current ? "✓ " : ""
+            sheet.addAction(UIAlertAction(title: "\(mark)\(level)%", style: .default) { [weak self] _ in
+                self?.save(level, for: "AlarmBoostLevel")
+            })
+        }
         sheet.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
         present(sheet, animated: true)
     }
@@ -1194,6 +1420,9 @@ final class SettingsController: UITableViewController,
         statusLabel.text = parts.joined(separator: " · ")
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
         statusLabel.textColor = .secondaryLabel
+        statusLabel.adjustsFontSizeToFitWidth = true
+        statusLabel.minimumScaleFactor = 0.78
+        statusLabel.lineBreakMode = .byTruncatingTail
 
         let statusRow = UIStackView(arrangedSubviews: [dot, statusLabel])
         statusRow.axis = .horizontal
@@ -1854,12 +2083,32 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return tabs
     }
 
+    func applyTheme() {
+        let color = AppTheme.selected.color
+        UIView.appearance().tintColor = color
+        window?.tintColor = color
+        guard let tabs = window?.rootViewController as? UITabBarController else { return }
+        tabs.tabBar.tintColor = color
+        for case let navigation as UINavigationController in tabs.viewControllers ?? [] {
+            for controller in navigation.viewControllers where controller.isViewLoaded {
+                if let table = (controller as? UITableViewController)?.tableView {
+                    table.reloadData()
+                }
+                controller.view.setNeedsLayout()
+            }
+        }
+    }
+
     func reloadUI(selectedTab: Int) {
         guard let window else { return }
+        if let presented = window.rootViewController?.presentedViewController {
+            presented.dismiss(animated: false)
+        }
         let tabs = buildTabs()
         tabs.selectedIndex = min(selectedTab, (tabs.viewControllers?.count ?? 1) - 1)
         window.rootViewController = tabs
         window.makeKeyAndVisible()
+        applyTheme()
     }
 
     func application(_ application: UIApplication,
@@ -1867,7 +2116,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         let window = UIWindow(frame: UIScreen.main.bounds)
         window.rootViewController = buildTabs()
         self.window = window
+        applyTheme()
         window.makeKeyAndVisible()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            UpdateChecker.shared.checkIfNeeded()
+        }
         return true
     }
 }

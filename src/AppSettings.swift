@@ -628,6 +628,8 @@ final class PerAppDetailController: UITableViewController {
         let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
         cell.textLabel?.numberOfLines = 0
         cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.detailTextLabel?.adjustsFontSizeToFitWidth = true
+        cell.detailTextLabel?.minimumScaleFactor = 0.8
         switch (path.section, path.row) {
         case (0, 0):
             cell.textLabel?.text = L10n.tr("app.name")
@@ -656,6 +658,7 @@ final class PerAppDetailController: UITableViewController {
             cell.textLabel?.text = L10n.tr(path.row == 0 ? "app_detail.dnd" : "app_detail.quiet_hours")
             let sw = UISwitch()
             sw.isOn = store.isOverridden(key) ? store.bool(key) : false
+            sw.onTintColor = AppTheme.selected.color
             sw.addAction(UIAction { [weak self, weak sw] _ in
                 guard let self, let sw else { return }
                 self.run { try self.store.set(sw.isOn, for: key) }

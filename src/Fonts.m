@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <CoreText/CoreText.h>
 #import <objc/runtime.h>
+#import <math.h>
 
 @interface UIFont (I20FontCompat)
 + (UIFont *)fontWithNameWithoutAFont:(NSString *)name size:(CGFloat)size;
@@ -10,30 +11,46 @@ static NSString *const FontFile = @"/var/jb/Library/iOs20sSFonts/font.plist";
 static NSString *const FontBackupFile = @"/var/mobile/Library/Application Support/iOs20sS/font-backup.plist";
 static NSString *const QuicksandFile = @"/var/jb/Library/iOs20sSFonts/Quicksand.ttf";
 static NSString *const QuicksandFallbackFile = @"/var/jb/Library/iOs20sSFonts/Nunito.ttf";
+static NSString *const SystemRoundedFile = @"/System/Library/Fonts/CoreUI/SFUIRounded.ttf";
+static NSString *const SystemSerifFile = @"/System/Library/Fonts/Core/NewYork.ttf";
+static NSString *const SystemSerifItalicFile = @"/System/Library/Fonts/Core/NewYorkItalic.ttf";
+static NSString *const SystemMonoFile = @"/System/Library/Fonts/Core/SFUIMono.ttf";
+static NSString *const SystemMonoItalicFile = @"/System/Library/Fonts/Core/SFUIMonoItalic.ttf";
+
 static BOOL nunitoRegistered = NO;
 static CFStringRef const FontChanged = CFSTR("com.meow.ios20ss.font-changed");
 
+static const uint32_t kTagWght = 0x77676874; // 'wght'
+static const uint32_t kTagOpsz = 0x6F70737A; // 'opsz'
+
 @interface I20FontChoice : NSObject
+@property(nonatomic, copy) NSString *preset;
 @property(nonatomic, copy) UIFontDescriptorSystemDesign design;
 @property(nonatomic, assign) CGFontRef artwork;
+@property(nonatomic, assign) CGFontRef italicArtwork;
 @property(nonatomic, assign) BOOL variableWeight;
+@property(nonatomic, assign) BOOL supportsOpsz;
+@property(nonatomic, assign) CGFloat minWeight;
+@property(nonatomic, assign) CGFloat maxWeight;
 @property(nonatomic, copy) NSString *fallbackPostScriptName;
-@property(nonatomic, assign) CTFontDescriptorRef regularDescriptor;
-@property(nonatomic, assign) CTFontDescriptorRef boldDescriptor;
+@property(nonatomic, assign) CGFontRef fallbackArtwork;
 @property(nonatomic, strong) NSCache<NSNumber *, UIFont *> *cache;
 @end
+
 @implementation I20FontChoice
 - (instancetype)init {
     if ((self = [super init])) {
+        _minWeight = 400.0;
+        _maxWeight = 700.0;
         _cache = [[NSCache alloc] init];
-        _cache.countLimit = 96;
+        _cache.countLimit = 128;
     }
     return self;
 }
 - (void)dealloc {
     if (_artwork) CGFontRelease(_artwork);
-    if (_regularDescriptor) CFRelease(_regularDescriptor);
-    if (_boldDescriptor) CFRelease(_boldDescriptor);
+    if (_italicArtwork) CGFontRelease(_italicArtwork);
+    if (_fallbackArtwork) CGFontRelease(_fallbackArtwork);
 }
 @end
 
@@ -53,18 +70,51 @@ static UIFont *(*originalItalic)(id, SEL, CGFloat);
 static UIFont *(*originalPreferred)(id, SEL, UIFontTextStyle);
 static UIFont *(*originalPreferredWithTraits)(id, SEL, UIFontTextStyle, UITraitCollection *);
 
-static UIFontDescriptor *fallbackDescriptor(CGFloat size, BOOL bold) {
-    CTFontRef native = CTFontCreateUIFontForLanguage(bold ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem,
-        size, NULL);
-    if (!native) return nil;
-    CTFontDescriptorRef descriptor = CTFontCopyFontDescriptor(native);
-    CFRelease(native);
-    NSDictionary *attributes = CFBridgingRelease(CTFontDescriptorCopyAttributes(descriptor));
-    CFRelease(descriptor);
-    return [UIFontDescriptor fontDescriptorWithFontAttributes:attributes];
+static BOOL hasFontWithoutAFont;
+
+static CGFontRef loadCGFont(NSString *path) {
+    if (!path.length) return NULL;
+    CGDataProviderRef provider = CGDataProviderCreateWithFilename(path.fileSystemRepresentation);
+    if (!provider) return NULL;
+    CGFontRef font = CGFontCreateWithDataProvider(provider);
+    CGDataProviderRelease(provider);
+    return font;
 }
 
-static BOOL hasFontWithoutAFont;
+static CGFloat cssWeightFromUIFontWeight(UIFontWeight w) {
+    if (w <= -0.7) return 200.0;
+    if (w <= -0.3) return 300.0;
+    if (w < 0.15) return 400.0;
+    if (w < 0.27) return 500.0;
+    if (w < 0.36) return 600.0;
+    if (w < 0.5) return 700.0;
+    if (w < 0.65) return 800.0;
+    return 900.0;
+}
+
+static CGFloat extractWeight(UIFont *font, BOOL bold, NSNumber *explicitWeight) {
+    if (explicitWeight) return cssWeightFromUIFontWeight((UIFontWeight)explicitWeight.doubleValue);
+    NSDictionary *traits = [font.fontDescriptor objectForKey:UIFontDescriptorTraitsAttribute];
+    if ([traits isKindOfClass:NSDictionary.class]) {
+        id weightNum = traits[UIFontWeightTrait];
+        if ([weightNum respondsToSelector:@selector(doubleValue)]) {
+            CGFloat css = cssWeightFromUIFontWeight((UIFontWeight)[weightNum doubleValue]);
+            return bold ? MAX(css, 700.0) : css;
+        }
+    }
+    return bold ? 700.0 : 400.0;
+}
+
+static NSInteger weightBucket(CGFloat cssWeight) {
+    if (cssWeight <= 250.0) return 200;
+    if (cssWeight <= 350.0) return 300;
+    if (cssWeight <= 450.0) return 400;
+    if (cssWeight <= 550.0) return 500;
+    if (cssWeight <= 650.0) return 600;
+    if (cssWeight <= 750.0) return 700;
+    if (cssWeight <= 850.0) return 800;
+    return 900;
+}
 
 static UIFont *fontFromCTFont(CTFontRef source) {
     if (!source) return nil;
@@ -80,15 +130,14 @@ static UIFont *fontFromCTFont(CTFontRef source) {
 
 static UIFont *namedPreset(UIFontDescriptorSystemDesign design, CGFloat size, BOOL bold, BOOL italic) {
     NSString *name = nil;
-    if ([design isEqualToString:UIFontDescriptorSystemDesignRounded]) {
-        name = bold ? (italic ? @"AvenirNext-DemiBoldItalic" : @"AvenirNext-DemiBold")
-            : (italic ? @"AvenirNext-Italic" : @"AvenirNext-Regular");
-    } else if ([design isEqualToString:UIFontDescriptorSystemDesignSerif]) {
+    if ([design isEqualToString:UIFontDescriptorSystemDesignSerif]) {
         name = bold ? (italic ? @"Georgia-BoldItalic" : @"Georgia-Bold")
             : (italic ? @"Georgia-Italic" : @"Georgia");
     } else if ([design isEqualToString:UIFontDescriptorSystemDesignMonospaced]) {
         name = bold ? (italic ? @"Menlo-BoldItalic" : @"Menlo-Bold")
             : (italic ? @"Menlo-Italic" : @"Menlo-Regular");
+    } else if ([design isEqualToString:UIFontDescriptorSystemDesignRounded]) {
+        name = bold ? @"ArialRoundedMTBold" : nil;
     }
     if (!name) return nil;
     CTFontRef source = CTFontCreateWithName((__bridge CFStringRef)name, size, NULL);
@@ -97,16 +146,22 @@ static UIFont *namedPreset(UIFontDescriptorSystemDesign design, CGFloat size, BO
     return candidate;
 }
 
-static CTFontDescriptorRef variationDescriptor(BOOL variableWeight, NSString *fallbackName, BOOL bold) {
+static CTFontDescriptorRef makeVariableDescriptor(I20FontChoice *choice, CGFloat size, CGFloat targetWeight) {
     NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
-    if (variableWeight) {
-        attrs[(id)kCTFontVariationAttribute] = @{@(0x77676874): @(bold ? 700.0 : 400.0)};
+    if (choice.variableWeight) {
+        CGFloat clamped = fmin(choice.maxWeight, fmax(choice.minWeight, targetWeight));
+        NSMutableDictionary *vars = [NSMutableDictionary dictionaryWithObject:@(clamped) forKey:@(kTagWght)];
+        if (choice.supportsOpsz) {
+            vars[@(kTagOpsz)] = @(fmin(256.0, fmax(12.0, size)));
+        }
+        attrs[(id)kCTFontVariationAttribute] = vars;
     }
-    if (fallbackName.length) {
-        NSDictionary *fbAttrs = @{
-            (id)kCTFontNameAttribute: fallbackName,
-            (id)kCTFontVariationAttribute: @{@(0x77676874): @(bold ? 700.0 : 400.0)}
-        };
+    if (choice.fallbackPostScriptName.length) {
+        CGFloat fbWeight = fmin(900.0, fmax(200.0, targetWeight));
+        NSMutableDictionary *fbAttrs = [NSMutableDictionary dictionary];
+        fbAttrs[(id)kCTFontNameAttribute] = choice.fallbackPostScriptName;
+        fbAttrs[(id)kCTFontURLAttribute] = [NSURL fileURLWithPath:QuicksandFallbackFile];
+        fbAttrs[(id)kCTFontVariationAttribute] = @{@(kTagWght): @(fbWeight)};
         CTFontDescriptorRef fbDesc = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)fbAttrs);
         if (fbDesc) {
             attrs[(id)kCTFontCascadeListAttribute] = @[(__bridge id)fbDesc];
@@ -116,20 +171,37 @@ static CTFontDescriptorRef variationDescriptor(BOOL variableWeight, NSString *fa
     return attrs.count ? CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)attrs) : NULL;
 }
 
-static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL italic) {
+static UIFontDescriptor *fallbackDescriptor(CGFloat size, BOOL bold) {
+    CTFontRef native = CTFontCreateUIFontForLanguage(bold ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem,
+        size, NULL);
+    if (!native) return nil;
+    CTFontDescriptorRef descriptor = CTFontCopyFontDescriptor(native);
+    CFRelease(native);
+    NSDictionary *attributes = CFBridgingRelease(CTFontDescriptorCopyAttributes(descriptor));
+    CFRelease(descriptor);
+    return [UIFontDescriptor fontDescriptorWithFontAttributes:attributes];
+}
+
+static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL italic, NSNumber *explicitWeight) {
     if (!choice || !font || font.pointSize <= 0) return font;
     UIFontDescriptorSymbolicTraits traits = font.fontDescriptor.symbolicTraits;
     bold |= (traits & UIFontDescriptorTraitBold) != 0;
     italic |= (traits & UIFontDescriptorTraitItalic) != 0;
-    if (choice.artwork) {
-        NSNumber *cacheKey = @(((NSInteger)llround(font.pointSize * 2.0) << 2) | (bold ? 2 : 0) | (italic ? 1 : 0));
-        UIFont *cached = [choice.cache objectForKey:cacheKey];
-        if (cached) return cached;
+    CGFloat cssWeight = extractWeight(font, bold, explicitWeight);
+    NSInteger wBucket = weightBucket(cssWeight);
+    NSNumber *cacheKey = @(((NSInteger)llround(font.pointSize * 2.0) << 5) | ((wBucket / 100) << 1) | (italic ? 1 : 0));
+    UIFont *cached = [choice.cache objectForKey:cacheKey];
+    if (cached) return cached;
 
-        CTFontDescriptorRef varDescriptor = bold ? choice.boldDescriptor : choice.regularDescriptor;
-        CTFontRef source = CTFontCreateWithGraphicsFont(choice.artwork, font.pointSize, NULL, varDescriptor);
+    if (choice.artwork) {
+        CGFontRef baseCG = (italic && choice.italicArtwork) ? choice.italicArtwork : choice.artwork;
+        CTFontDescriptorRef varDescriptor = makeVariableDescriptor(choice, font.pointSize, (CGFloat)wBucket);
+        CTFontRef source = CTFontCreateWithGraphicsFont(baseCG, font.pointSize, NULL, varDescriptor);
+        if (varDescriptor) CFRelease(varDescriptor);
         if (!source) return font;
-        CTFontSymbolicTraits mask = (choice.variableWeight ? 0 : (bold ? kCTFontBoldTrait : 0)) | (italic ? kCTFontItalicTrait : 0);
+        BOOL needSynthItalic = italic && !choice.italicArtwork;
+        CTFontSymbolicTraits mask = (choice.variableWeight ? 0 : (bold ? kCTFontBoldTrait : 0))
+            | (needSynthItalic ? kCTFontItalicTrait : 0);
         CTFontRef variant = mask ? CTFontCreateCopyWithSymbolicTraits(source, 0, NULL, mask, mask) : NULL;
         UIFont *candidate = fontFromCTFont(variant ?: source);
         if (variant) CFRelease(variant);
@@ -140,9 +212,7 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
         }
         return font;
     }
-    NSNumber *cacheKey = @(((NSInteger)llround(font.pointSize * 2.0) << 2) | (bold ? 2 : 0) | (italic ? 1 : 0));
-    UIFont *cached = [choice.cache objectForKey:cacheKey];
-    if (cached) return cached;
+
     UIFontDescriptor *descriptor = [font.fontDescriptor fontDescriptorWithDesign:choice.design];
     if (!descriptor) {
         descriptor = [fallbackDescriptor(font.pointSize, bold) fontDescriptorWithDesign:choice.design];
@@ -150,14 +220,7 @@ static UIFont *styled(UIFont *font, I20FontChoice *choice, BOOL bold, BOOL itali
     if (italic && descriptor && !(descriptor.symbolicTraits & UIFontDescriptorTraitItalic)) {
         descriptor = [descriptor fontDescriptorWithSymbolicTraits:descriptor.symbolicTraits | UIFontDescriptorTraitItalic] ?: descriptor;
     }
-    if (descriptor && hasFontWithoutAFont) {
-        UIFont *preferred = namedPreset(choice.design, font.pointSize, bold, italic);
-        if (preferred) {
-            [choice.cache setObject:preferred forKey:cacheKey];
-            return preferred;
-        }
-    }
-    if (descriptor) {
+    if (descriptor && !hasFontWithoutAFont) {
         CTFontDescriptorRef description = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)descriptor.fontAttributes);
         CTFontRef source = description ? CTFontCreateWithFontDescriptor(description, font.pointSize, NULL) : NULL;
         UIFont *preferred = fontFromCTFont(source);
@@ -177,7 +240,7 @@ static UIFont *systemFont(id cls, SEL selector, CGFloat size) {
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalSystem(cls, selector, size);
     depth++;
-    UIFont *result = styled(originalSystem(cls, selector, size), choice, NO, NO);
+    UIFont *result = styled(originalSystem(cls, selector, size), choice, NO, NO, @(UIFontWeightRegular));
     depth--;
     return result;
 }
@@ -186,7 +249,7 @@ static UIFont *weightedFont(id cls, SEL selector, CGFloat size, UIFontWeight wei
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalWeighted(cls, selector, size, weight);
     depth++;
-    UIFont *result = styled(originalWeighted(cls, selector, size, weight), choice, weight >= UIFontWeightSemibold, NO);
+    UIFont *result = styled(originalWeighted(cls, selector, size, weight), choice, weight >= UIFontWeightSemibold, NO, @(weight));
     depth--;
     return result;
 }
@@ -195,7 +258,7 @@ static UIFont *boldFont(id cls, SEL selector, CGFloat size) {
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalBold(cls, selector, size);
     depth++;
-    UIFont *result = styled(originalBold(cls, selector, size), choice, YES, NO);
+    UIFont *result = styled(originalBold(cls, selector, size), choice, YES, NO, @(UIFontWeightBold));
     depth--;
     return result;
 }
@@ -204,7 +267,7 @@ static UIFont *italicFont(id cls, SEL selector, CGFloat size) {
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalItalic(cls, selector, size);
     depth++;
-    UIFont *result = styled(originalItalic(cls, selector, size), choice, NO, YES);
+    UIFont *result = styled(originalItalic(cls, selector, size), choice, NO, YES, @(UIFontWeightRegular));
     depth--;
     return result;
 }
@@ -213,7 +276,7 @@ static UIFont *preferredFont(id cls, SEL selector, UIFontTextStyle style) {
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalPreferred(cls, selector, style);
     depth++;
-    UIFont *result = styled(originalPreferred(cls, selector, style), choice, NO, NO);
+    UIFont *result = styled(originalPreferred(cls, selector, style), choice, NO, NO, nil);
     depth--;
     return result;
 }
@@ -222,9 +285,29 @@ static UIFont *preferredWithTraits(id cls, SEL selector, UIFontTextStyle style, 
     I20FontChoice *choice = depth ? nil : fontSettings.choice;
     if (!choice) return originalPreferredWithTraits(cls, selector, style, traits);
     depth++;
-    UIFont *result = styled(originalPreferredWithTraits(cls, selector, style, traits), choice, NO, NO);
+    UIFont *result = styled(originalPreferredWithTraits(cls, selector, style, traits), choice, NO, NO, nil);
     depth--;
     return result;
+}
+
+static BOOL ensureNunitoRegistered(I20FontChoice *choice) {
+    CGFontRef fbFont = loadCGFont(QuicksandFallbackFile);
+    if (!fbFont) return NO;
+    if (!nunitoRegistered) {
+        CFErrorRef error = NULL;
+        BOOL ok = CTFontManagerRegisterFontsForURL(
+            (__bridge CFURLRef)[NSURL fileURLWithPath:QuicksandFallbackFile],
+            kCTFontManagerScopeProcess, &error);
+        if (ok || (error && CFErrorGetCode(error) == kCTFontManagerErrorAlreadyRegistered)) {
+            nunitoRegistered = YES;
+        }
+        if (error) CFRelease(error);
+    }
+    choice.fallbackArtwork = fbFont;
+    if (nunitoRegistered) {
+        choice.fallbackPostScriptName = CFBridgingRelease(CGFontCopyPostScriptName(fbFont));
+    }
+    return nunitoRegistered;
 }
 
 static void reloadFont(void) {
@@ -243,7 +326,10 @@ static void reloadFont(void) {
         fontSettings.choice = nil;
         return;
     }
+
     I20FontChoice *choice = [[I20FontChoice alloc] init];
+    choice.preset = preset;
+
     if ([preset isEqualToString:@"custom"]) {
         NSData *bytes = configuration[@"fontData"];
         if ([bytes isKindOfClass:NSData.class] && bytes.length > 0 && bytes.length <= 16 * 1024 * 1024) {
@@ -253,45 +339,53 @@ static void reloadFont(void) {
                 CGDataProviderRelease(provider);
             }
         }
-    } else if ([preset isEqualToString:@"quicksand"]) {
-        CGDataProviderRef provider = CGDataProviderCreateWithFilename(QuicksandFile.fileSystemRepresentation);
-        if (provider) {
-            choice.artwork = CGFontCreateWithDataProvider(provider);
-            choice.variableWeight = YES;
-            CGDataProviderRelease(provider);
-        }
-        CGDataProviderRef fbProvider = CGDataProviderCreateWithFilename(QuicksandFallbackFile.fileSystemRepresentation);
-        if (fbProvider) {
-            CGFontRef fbFont = CGFontCreateWithDataProvider(fbProvider);
-            if (fbFont) {
-                if (!nunitoRegistered) {
-                    CFErrorRef error = NULL;
-                    BOOL ok = CTFontManagerRegisterFontsForURL(
-                        (__bridge CFURLRef)[NSURL fileURLWithPath:QuicksandFallbackFile],
-                        kCTFontManagerScopeProcess, &error);
-                    if (ok || (error && CFErrorGetCode(error) == kCTFontManagerErrorAlreadyRegistered)) {
-                        nunitoRegistered = YES;
-                    }
-                    if (error) CFRelease(error);
-                }
-                if (nunitoRegistered) {
-                    choice.fallbackPostScriptName = CFBridgingRelease(CGFontCopyPostScriptName(fbFont));
-                }
-                CGFontRelease(fbFont);
-            }
-            CGDataProviderRelease(fbProvider);
-        }
+    } else if ([preset isEqualToString:@"rounded"]) {
+        // Load Apple's SF Pro Rounded directly (full 66/66 Cyrillic + punctuation), bypassing AFont's AvenirNext swap.
+        choice.design = UIFontDescriptorSystemDesignRounded;
+        choice.artwork = loadCGFont(SystemRoundedFile);
         if (choice.artwork) {
-            choice.regularDescriptor = variationDescriptor(YES, choice.fallbackPostScriptName, NO);
-            choice.boldDescriptor = variationDescriptor(YES, choice.fallbackPostScriptName, YES);
+            choice.variableWeight = YES;
+            choice.minWeight = 200.0;
+            choice.maxWeight = 900.0;
         }
-    } else {
-        NSDictionary *designs = @{
-            @"rounded": UIFontDescriptorSystemDesignRounded,
-            @"serif": UIFontDescriptorSystemDesignSerif,
-            @"monospaced": UIFontDescriptorSystemDesignMonospaced
-        };
-        choice.design = designs[preset];
+    } else if ([preset isEqualToString:@"serif"]) {
+        // Load Apple's New York directly (full 66/66 Cyrillic + italic + optical sizing).
+        choice.design = UIFontDescriptorSystemDesignSerif;
+        choice.artwork = loadCGFont(SystemSerifFile);
+        choice.italicArtwork = loadCGFont(SystemSerifItalicFile);
+        if (choice.artwork) {
+            choice.variableWeight = YES;
+            choice.supportsOpsz = YES;
+            choice.minWeight = 400.0;
+            choice.maxWeight = 900.0;
+        }
+    } else if ([preset isEqualToString:@"monospaced"]) {
+        // Load Apple's SF Mono directly (full 66/66 Cyrillic + italic).
+        choice.design = UIFontDescriptorSystemDesignMonospaced;
+        choice.artwork = loadCGFont(SystemMonoFile);
+        choice.italicArtwork = loadCGFont(SystemMonoItalicFile);
+        if (choice.artwork) {
+            choice.variableWeight = YES;
+            choice.minWeight = 300.0;
+            choice.maxWeight = 900.0;
+        }
+    } else if ([preset isEqualToString:@"quicksand"]) {
+        // Quicksand has 0/66 Cyrillic; pair it with Nunito (66/66 Cyrillic + PL/DE/FR + matching rounded geometry).
+        choice.artwork = loadCGFont(QuicksandFile);
+        if (choice.artwork) {
+            choice.variableWeight = YES;
+            choice.minWeight = 300.0;
+            choice.maxWeight = 700.0;
+            ensureNunitoRegistered(choice);
+        } else {
+            // Fall back straight to Nunito if Quicksand is missing.
+            choice.artwork = loadCGFont(QuicksandFallbackFile);
+            if (choice.artwork) {
+                choice.variableWeight = YES;
+                choice.minWeight = 200.0;
+                choice.maxWeight = 900.0;
+            }
+        }
     }
     fontSettings.choice = choice.design || choice.artwork ? choice : nil;
 }

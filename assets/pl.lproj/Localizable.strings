@@ -29,6 +29,10 @@
 "lang.title" = "Język";
 "lang.system" = "Systemowy";
 "lang.footer" = "Zmiana języka działa od razu, bez restartu aplikacji.";
+/* Theme */
+"theme.section" = "Wygląd";
+"theme.title" = "Motyw";
+"theme.footer" = "Kolor akcentu przycisków, przełączników i wyróżnień w całej aplikacji.";
 
 /* Tabs */
 "tab.tweaks" = "Tweaki";
@@ -95,6 +99,7 @@
 "tweaks.hide_dots" = "Ukryj kropki stron";
 "tweaks.hide_badges" = "Ukryj plakietki ikon";
 "tweaks.transparent_dock" = "Przezroczysty Dock";
+"tweaks.hide_dock" = "Ukryj Dock";
 "tweaks.transparent_folders" = "Przezroczyste foldery";
 "tweaks.disable_spotlight" = "Wyłącz Spotlight";
 "tweaks.disable_today" = "Wyłącz widok Dzisiaj";
@@ -107,10 +112,12 @@
 
 "tweaks.sec.battery" = "Bateria";
 "tweaks.rgb_battery" = "Bateria RGB";
+"tweaks.hide_battery_percent" = "Ukryj procent baterii";
 
 "tweaks.sec.alarm" = "Budzik";
-"tweaks.alarm.footer" = "Ustawia maksymalną głośność i wzmacnia dźwięk budzika 2× z miękkim limiterem. Utwory DRM dostają tylko zmianę głośności.";
-"tweaks.alarm_boost" = "Budzik 200%";
+"tweaks.alarm.footer" = "Ustawia maksymalną głośność i wzmacnia dźwięk alarmu na wybranym poziomie z miękkim limiterem. Utwory DRM dostają tylko zmianę głośności.";
+"tweaks.alarm_boost" = "Wzmocnienie alarmu";
+"tweaks.alarm_level" = "Poziom wzmocnienia";
 
 "tweaks.sec.notif" = "Powiadomienia";
 "tweaks.notif.footer" = "Tryb Nie przeszkadzać i ciszę nocną dla aplikacji znajdziesz w zakładce Aplikacje.";
@@ -161,6 +168,31 @@
 "style.rgb_speed.msg" = "Wybierz tempo animacji lub wpisz interwał od 0,04 do 0,30 s.";
 "style.rgb_speed.custom_title" = "Szybkość RGB (s)";
 "style.rgb_speed.custom_msg" = "Od 0,04 (najszybciej) do 0,30 (najwolniej). Domyślnie 0,12.";
+"style.rgb_palette" = "Paleta RGB";
+"style.rgb_palette.rainbow" = "Tęcza";
+"style.rgb_palette.pastel" = "Pastel";
+"style.rgb_palette.warm" = "Ciepła";
+
+/* Updates */
+"updates.sec.title" = "Aktualizacje";
+"updates.row.status" = "Status";
+"updates.row.check" = "Sprawdź aktualizacje";
+"updates.row.sileo" = "Otwórz w Sileo";
+"updates.row.release" = "Otwórz wydanie";
+"updates.status.idle" = "Nie sprawdzano";
+"updates.status.checking" = "Sprawdzanie…";
+"updates.status.up_to_date" = "Aktualna wersja";
+"updates.status.available" = "Dostępna: %@";
+"updates.status.failed" = "Nie udało się sprawdzić";
+"updates.footer.auto" = "Automatycznie sprawdza repozytorium APT raz dziennie.";
+"updates.footer.checked" = "Ostatnie sprawdzenie: %@";
+
+/* About links */
+"about.source" = "Kod źródłowy";
+"about.issue" = "Zgłoś błąd";
+"about.license" = "Licencja";
+"about.license.msg" = "Kod i dokumentacja są na licencji MIT (© 2026 Wextikit). Nazwa i logo iOs20sS nie są objęte MIT. Czcionki Quicksand i Nunito są na licencji SIL OFL 1.1.";
+"about.license.open" = "Otwórz LICENSE na GitHub";
 
 "style.sec.fonts" = "Czcionki";
 "style.font" = "Czcionka";

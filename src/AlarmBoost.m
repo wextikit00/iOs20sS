@@ -17,6 +17,7 @@ static CFStringRef const SettingsDomain = CFSTR("com.meow.ios20ss");
 static CFStringRef const SettingsChanged = CFSTR("com.meow.ios20ss.settings-changed");
 
 static atomic_bool boostEnabled = false;
+static atomic_int boostPercent = 200;
 static os_unfair_lock stateLock = OS_UNFAIR_LOCK_INIT;
 static NSHashTable *alertControllers;
 static NSHashTable<AVPlayer *> *activeAlarmPlayers;
@@ -59,6 +60,15 @@ static BOOL readBoostSetting(void) {
 static void refreshSettings(void) {
     BOOL enabled = readBoostSetting();
     atomic_store_explicit(&boostEnabled, enabled, memory_order_relaxed);
+    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:PreferencesPath];
+    if (!prefs.count) prefs = [NSDictionary dictionaryWithContentsOfFile:BackupPreferencesPath];
+    id levelValue = prefs[@"AlarmBoostLevel"];
+    if (!levelValue) {
+        levelValue = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("AlarmBoostLevel"), SettingsDomain));
+    }
+    int level = [levelValue respondsToSelector:@selector(intValue)] ? [levelValue intValue] : 200;
+    level = MAX(100, MIN(400, level));
+    atomic_store_explicit(&boostPercent, level, memory_order_relaxed);
     if (!enabled) {
         Class cls = NSClassFromString(@"AVSystemController");
         id controller = (cls && [cls respondsToSelector:@selector(sharedInstance)])
@@ -114,6 +124,7 @@ static void tapProcess(MTAudioProcessingTapRef tap, CMItemCount numberFrames, __
     if (!ctx || !ctx->prepared) return;
 
     const AudioStreamBasicDescription *fmt = &ctx->format;
+    float gain = (float)atomic_load_explicit(&boostPercent, memory_order_relaxed) / 100.0f;
     if ((fmt->mFormatFlags & kAudioFormatFlagIsFloat) && fmt->mBitsPerChannel == 32) {
         for (UInt32 i = 0; i < bufferListInOut->mNumberBuffers; i++) {
             AudioBuffer *buf = &bufferListInOut->mBuffers[i];
@@ -121,7 +132,7 @@ static void tapProcess(MTAudioProcessingTapRef tap, CMItemCount numberFrames, __
             float *samples = (float *)buf->mData;
             size_t count = buf->mDataByteSize / sizeof(float);
             for (size_t s = 0; s < count; s++) {
-                samples[s] = tanhf(samples[s] * 2.0f);
+                samples[s] = tanhf(samples[s] * gain);
             }
         }
     } else if ((fmt->mFormatFlags & kAudioFormatFlagIsSignedInteger) && fmt->mBitsPerChannel == 16) {
@@ -132,7 +143,7 @@ static void tapProcess(MTAudioProcessingTapRef tap, CMItemCount numberFrames, __
             size_t count = buf->mDataByteSize / sizeof(int16_t);
             for (size_t s = 0; s < count; s++) {
                 float norm = (float)samples[s] / 32768.0f;
-                float boosted = tanhf(norm * 2.0f) * 32767.0f;
+                float boosted = tanhf(norm * gain) * 32767.0f;
                 if (boosted > 32767.0f) boosted = 32767.0f;
                 else if (boosted < -32768.0f) boosted = -32768.0f;
                 samples[s] = (int16_t)lrintf(boosted);

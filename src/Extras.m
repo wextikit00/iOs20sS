@@ -64,6 +64,7 @@ static BOOL disableAppLibrary;
 static BOOL hideAppLabels;
 static BOOL hidePageDots;
 static BOOL hideDockBg;
+static BOOL hideDock;
 static BOOL hideBadges;
 static BOOL disableSpotlight;
 static BOOL hideUnlockPrompt;
@@ -78,6 +79,7 @@ static NSHashTable<UIView *> *callToActionViews;
 static NSMapTable<UIView *, NSNumber *> *savedCallToActionHidden;
 static NSHashTable<UIView *> *dockViews;
 static NSMapTable<UIView *, NSNumber *> *savedDockAlpha;
+static NSMapTable<UIView *, NSNumber *> *savedDockViewAlpha;
 static NSHashTable<UIView *> *badgeViews;
 static NSMapTable<UIView *, NSNumber *> *savedBadgeHidden;
 static NSMapTable<UIView *, NSNumber *> *dimmingViews;
@@ -1296,6 +1298,10 @@ static void setDockSubviewsHidden(UIView *dock, BOOL hidden) {
 static void applyDockBg(UIView *dock) {
     if (!dock) return;
     [dockViews addObject:dock];
+    if (hideDock) {
+        if (![savedDockViewAlpha objectForKey:dock]) [savedDockViewAlpha setObject:@(dock.alpha) forKey:dock];
+        if (dock.alpha != 0.0) dock.alpha = 0.0;
+    }
     if (!hideDockBg) return;
     if (originalSetDockAlpha) originalSetDockAlpha(dock, @selector(setBackgroundAlpha:), 0.0);
     setDockSubviewsHidden(dock, YES);
@@ -1356,6 +1362,7 @@ void I20InstallExtras(void) {
     savedCallToActionHidden = [NSMapTable weakToStrongObjectsMapTable];
     dockViews = [NSHashTable weakObjectsHashTable];
     savedDockAlpha = [NSMapTable weakToStrongObjectsMapTable];
+    savedDockViewAlpha = [NSMapTable weakToStrongObjectsMapTable];
     badgeViews = [NSHashTable weakObjectsHashTable];
     savedBadgeHidden = [NSMapTable weakToStrongObjectsMapTable];
     wakeTarget = [[I20WakeTarget alloc] init];
@@ -1596,6 +1603,22 @@ void I20UpdateExtras(NSDictionary *preferences) {
                 setDockSubviewsHidden(dock, NO);
             }
         }
+    }
+
+    BOOL newHideDockView = [preferences[@"HideDock"] boolValue];
+    if (newHideDockView != hideDock) {
+        hideDock = newHideDockView;
+        for (UIView *dock in dockViews.allObjects) {
+            if (hideDock) {
+                if (![savedDockViewAlpha objectForKey:dock]) [savedDockViewAlpha setObject:@(dock.alpha) forKey:dock];
+                dock.alpha = 0.0;
+            } else {
+                NSNumber *orig = [savedDockViewAlpha objectForKey:dock];
+                dock.alpha = orig ? orig.doubleValue : 1.0;
+                [savedDockViewAlpha removeObjectForKey:dock];
+            }
+        }
+        if (!hideDock) [savedDockViewAlpha removeAllObjects];
     }
 
     BOOL newDisableSpotlight = [preferences[@"DisableSpotlight"] boolValue];

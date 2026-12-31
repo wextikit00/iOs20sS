@@ -7,10 +7,22 @@
 A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the status bar, Home Screen, Lock Screen, notifications, system fonts, and alarm volume from one Home Screen app.
 
 <p align="center">
-  <img src="assets/screenshots/tweaks.png" width="250" alt="Tweaks tab">
-  <img src="assets/screenshots/style.png" width="250" alt="Style tab">
-  <img src="assets/screenshots/settings.png" width="250" alt="Settings tab">
+  <img src="assets/screenshots/tweaks.png" width="185" alt="Tweaks tab">
+  <img src="assets/screenshots/style.png" width="185" alt="Style tab">
+  <img src="assets/screenshots/settings.png" width="185" alt="Settings tab">
+  <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
+
+## What's new in 0.9.0
+
+- **Update checker** in Settings → Updates: checks the public Sileo repository (`Packages`) automatically once a day, or on demand with **Check for Updates**. When a newer version is available, quick actions open it in **Sileo** or on GitHub Releases.
+- **About links** in Settings → About: Source Code, Report an Issue, and License (MIT + SIL OFL 1.1).
+- **Color themes** in Settings → Appearance: eight accent colors (Blue, Indigo, Purple, Pink, Red, Orange, Green, Mint). The chosen color applies to buttons, switches, sliders, icons, and the tab bar right away and is remembered between launches.
+- **Cyrillic-ready fonts:** Rounded, Serif, and Monospaced now load Apple's SF Rounded, New York, and SF Mono builds with full Russian support. Quicksand keeps Latin in Quicksand and renders Cyrillic with Nunito. Imported fonts without Cyrillic fall back to the system font automatically.
+- **New tweaks:** Hide Dock, Hide Battery Percentage, and a selectable Alarm Boost level (150%, 200%, or 300%).
+- **RGB Palette** in Style → Motion: choose between **Rainbow**, **Pastel**, and **Warm** with live preview and no respring.
+- Fixed the language switcher so the action sheet closes cleanly before rebuilding the interface.
+- Fixed truncated text in the Restore Backup row, the Tweaks status card, and the per-app Rename Icon row in longer languages.
 
 ## What's new in 0.8.0
 
@@ -34,7 +46,7 @@ Other devices and iOS versions are not supported.
 
 ## Installation
 
-1. Download `com.meow.ios20ss_0.8.0_iphoneos-arm64.deb` from [Releases](../../releases).
+1. Download `com.meow.ios20ss_0.9.0_iphoneos-arm64.deb` from [Releases](../../releases).
 2. Open the file in Filza and tap Install, or install it from your package manager.
 3. Respring when installation finishes. The **iOs20sS** app will appear on the Home Screen.
 
@@ -54,10 +66,10 @@ If you are updating from an older StatusNet build, install over it normally. The
 
 - Quick **Respring** button and a status card that shows whether the tweak is active.
 - **Presets:** Clean (labels, page dots, badges, dock, folders) and Minimal (Clean plus Home Bar, breadcrumbs, Spotlight, Today View, App Library).
-- **Home Screen:** Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library.
+- **Home Screen:** Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Hide Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library.
 - **Lock Screen:** Hide Unlock Prompt, Double Tap to Wake.
-- **Battery:** RGB Battery.
-- **Alarm:** 200% Alarm.
+- **Battery:** RGB Battery, Hide Battery Percentage.
+- **Alarm:** Alarm Boost and Boost Level (150%, 200%, or 300%).
 - **Notifications:** Disable Stack Dimming, Hide Background Blur, Hide Text When Locked, Auto-Clear on Open, Auto-Hide Banners (1–30 seconds).
 - **Banner Icon:** Hide Icon, Circular Icon, Corner Radius (0–24 pt).
 - **Quick Actions:** Storage Menu. Long-press an app icon on the Home Screen and choose **iOs20sS · Storage** to see its badge and Data/Cache sizes, clear Cache or Data, Cold Start the app, or offload it.
@@ -68,8 +80,8 @@ Respring after toggling Disable Today View or Disable App Library.
 
 - **Status bar indicators:** Wi-Fi, Cellular, VPN, Battery, Airplane Mode, Focus, Carrier, Rotation Lock, Alarm, Location, Bluetooth, AirPlay, Hotspot, CarPlay. Each indicator can use a color swatch, the color picker or a HEX code, RGB cycling, a custom PNG/JPEG icon, and Scale (50–180%) and X/Y offset sliders. Carrier also accepts custom text (up to 24 characters) or a custom logo.
 - **Duo 3-in-1:** combines a battery ring, Wi-Fi/Cellular glyph, VPN dot, and optional battery percentage into one indicator.
-- **Motion:** Smooth Fades, Network Activity Pulse, Live Speed, and RGB Speed (Slow / Normal / Fast or a custom interval).
-- **Fonts:** System, Rounded, Serif, Monospaced, Quicksand (Nunito is used for Cyrillic), or a TTF/OTF file imported from Files. The font picker has a live Latin and Cyrillic preview.
+- **Motion:** Smooth Fades, Network Activity Pulse, Live Speed, RGB Speed (Slow / Normal / Fast or a custom interval), and RGB Palette (Rainbow / Pastel / Warm).
+- **Fonts:** System, Rounded, Serif, Monospaced, Quicksand (Nunito fallback for Cyrillic), or a TTF/OTF file imported from Files. All presets render Russian text. The font picker has a live preview in the selected language.
 
 To change the color quickly, tap the Color row. The color picker, HEX input, Auto, and preset swatches are all there.
 
@@ -94,11 +106,13 @@ Shows app build details, URL and query schemes, device model, iOS version, uptim
 ## Settings tab
 
 - **Language:** System, Русский, English, Polski, Deutsch, Français
+- **Appearance:** Theme (8 accent colors)
 - Save Backup and Restore Backup
 - Export to Files and Import from Files
 - Respring
+- **Updates:** Automatic daily check against the APT repository, manual check, Open in Sileo, Open Release
 - Reset Global Settings, Reset All Apps, and Reset Everything
-- About: version, target, author, modules
+- About: author, version, target, modules, Source Code, Report an Issue, License
 
 Settings are mirrored automatically to `/var/mobile/Library/Application Support/iOs20sS`, so they survive a respring or a re-jailbreak. Exporting a backup to Files keeps a copy outside the device.
 
@@ -108,7 +122,7 @@ The app is translated into English, Russian, Polish, German, and French. By defa
 
 ## Good to know
 
-- **200% Alarm** sets the system alarm volume to maximum and boosts alarm audio by 2× (+6 dB) with a soft limiter. DRM-protected tracks only get the volume change.
+- **Alarm Boost** sets the system alarm volume to maximum and amplifies alarm audio by the selected level (150%, 200%, or 300%) with a soft limiter. DRM-protected tracks only get the volume change.
 - Fonts apply globally and to UIKit apps. Reopen an app after changing its font.
 - Per-app Quiet Hours match the chat filter against the notification title, subtitle, message, and thread ID. Leave the filter empty to mute every chat in that app.
 - If something does not look right after changing Home Screen options, use Respring in the app.
@@ -116,7 +130,7 @@ The app is translated into English, Russian, Polish, German, and French. By defa
 
 ## Fonts
 
-Quicksand and Nunito are included under the SIL Open Font License 1.1. The license texts are in `assets/Quicksand-OFL.txt` and `assets/Nunito-OFL.txt`.
+Quicksand and Nunito are included under the SIL Open Font License 1.1. The license texts are in `assets/Quicksand-OFL.txt` and `assets/Nunito-OFL.txt`. The Rounded, Serif, and Monospaced presets use the system SF Rounded, New York, and SF Mono fonts, so Russian and other Cyrillic text is supported without a separate download.
 
 ## License
 

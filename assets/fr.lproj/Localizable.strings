@@ -29,6 +29,10 @@
 "lang.title" = "Langue";
 "lang.system" = "Système";
 "lang.footer" = "Appliqué immédiatement sans redémarrer l’app.";
+/* Theme */
+"theme.section" = "Apparence";
+"theme.title" = "Thème";
+"theme.footer" = "Couleur d’accent pour les boutons, interrupteurs et sélections dans toute l’app.";
 
 /* Tabs */
 "tab.tweaks" = "Tweaks";
@@ -95,6 +99,7 @@
 "tweaks.hide_dots" = "Masquer les points de page";
 "tweaks.hide_badges" = "Masquer les pastilles";
 "tweaks.transparent_dock" = "Dock transparent";
+"tweaks.hide_dock" = "Masquer le Dock";
 "tweaks.transparent_folders" = "Dossiers transparents";
 "tweaks.disable_spotlight" = "Désactiver Spotlight";
 "tweaks.disable_today" = "Désactiver Aujourd’hui";
@@ -107,10 +112,12 @@
 
 "tweaks.sec.battery" = "Batterie";
 "tweaks.rgb_battery" = "Batterie RGB";
+"tweaks.hide_battery_percent" = "Masquer le pourcentage de batterie";
 
 "tweaks.sec.alarm" = "Alarme";
-"tweaks.alarm.footer" = "Met le volume au maximum et amplifie le son 2× avec un limiteur doux. Les morceaux DRM n’ont que le volume max.";
-"tweaks.alarm_boost" = "Alarme 200 %";
+"tweaks.alarm.footer" = "Règle le volume au maximum et amplifie le son de l’alarme selon le niveau choisi avec un limiteur doux. Les pistes DRM ne reçoivent que le changement de volume.";
+"tweaks.alarm_boost" = "Amplification d’alarme";
+"tweaks.alarm_level" = "Niveau d’amplification";
 
 "tweaks.sec.notif" = "Notifications";
 "tweaks.notif.footer" = "Ne pas déranger et les heures calmes par app se règlent dans Apps.";
@@ -161,6 +168,31 @@
 "style.rgb_speed.msg" = "Choisissez une vitesse ou saisissez un intervalle entre 0,04 et 0,30 s.";
 "style.rgb_speed.custom_title" = "Vitesse RGB (s)";
 "style.rgb_speed.custom_msg" = "De 0,04 (le plus rapide) à 0,30 (le plus lent). Défaut : 0,12.";
+"style.rgb_palette" = "Palette RGB";
+"style.rgb_palette.rainbow" = "Arc-en-ciel";
+"style.rgb_palette.pastel" = "Pastel";
+"style.rgb_palette.warm" = "Chaude";
+
+/* Updates */
+"updates.sec.title" = "Mises à jour";
+"updates.row.status" = "État";
+"updates.row.check" = "Rechercher des mises à jour";
+"updates.row.sileo" = "Ouvrir dans Sileo";
+"updates.row.release" = "Ouvrir la version";
+"updates.status.idle" = "Non vérifié";
+"updates.status.checking" = "Vérification…";
+"updates.status.up_to_date" = "À jour";
+"updates.status.available" = "Disponible : %@";
+"updates.status.failed" = "Vérification impossible";
+"updates.footer.auto" = "Vérifie automatiquement le dépôt APT une fois par jour.";
+"updates.footer.checked" = "Dernière vérification : %@";
+
+/* About links */
+"about.source" = "Code source";
+"about.issue" = "Signaler un bug";
+"about.license" = "Licence";
+"about.license.msg" = "Le code et la doc sont sous licence MIT (© 2026 Wextikit). Le nom et le logo iOs20sS ne sont pas couverts par MIT. Les polices Quicksand et Nunito sont sous SIL OFL 1.1.";
+"about.license.open" = "Ouvrir LICENSE sur GitHub";
 
 "style.sec.fonts" = "Polices";
 "style.font" = "Police";
@@ -193,7 +225,7 @@
 "settings.sec.backup" = "Sauvegarde";
 "settings.backup.footer" = "Copie automatique vers Application Support.";
 "settings.backup.save" = "Enregistrer la sauvegarde";
-"settings.backup.restore" = "Restaurer la sauvegarde";
+"settings.backup.restore" = "Restaurer";
 "settings.backup.export" = "Exporter vers Fichiers";
 "settings.backup.import" = "Importer depuis Fichiers";
 "settings.sec.system" = "Système";

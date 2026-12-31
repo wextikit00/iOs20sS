@@ -29,6 +29,10 @@
 "lang.title" = "Language";
 "lang.system" = "System";
 "lang.footer" = "Changes apply right away.";
+/* Theme */
+"theme.section" = "Appearance";
+"theme.title" = "Theme";
+"theme.footer" = "Accent color for buttons, switches, and highlights across the app.";
 
 /* Tabs */
 "tab.tweaks" = "Tweaks";
@@ -95,6 +99,7 @@
 "tweaks.hide_dots" = "Hide Page Dots";
 "tweaks.hide_badges" = "Hide App Badges";
 "tweaks.transparent_dock" = "Transparent Dock";
+"tweaks.hide_dock" = "Hide Dock";
 "tweaks.transparent_folders" = "Transparent Folders";
 "tweaks.disable_spotlight" = "Disable Spotlight";
 "tweaks.disable_today" = "Disable Today View";
@@ -107,10 +112,12 @@
 
 "tweaks.sec.battery" = "Battery";
 "tweaks.rgb_battery" = "RGB Battery";
+"tweaks.hide_battery_percent" = "Hide Battery Percentage";
 
 "tweaks.sec.alarm" = "Alarm";
-"tweaks.alarm.footer" = "Sets volume to max and boosts alarm audio 2× with a soft limiter. DRM tracks get volume only.";
-"tweaks.alarm_boost" = "200% Alarm";
+"tweaks.alarm.footer" = "Sets volume to max and boosts alarm audio by the selected level with a soft limiter. DRM tracks get volume only.";
+"tweaks.alarm_boost" = "Alarm Boost";
+"tweaks.alarm_level" = "Boost Level";
 
 "tweaks.sec.notif" = "Notifications";
 "tweaks.notif.footer" = "Per-app DND and Quiet Hours are in Apps.";
@@ -161,6 +168,31 @@
 "style.rgb_speed.msg" = "Choose animation speed or enter an interval from 0.04 to 0.30 seconds.";
 "style.rgb_speed.custom_title" = "RGB Speed (s)";
 "style.rgb_speed.custom_msg" = "From 0.04 (fastest) to 0.30 (slowest). Default is 0.12.";
+"style.rgb_palette" = "RGB Palette";
+"style.rgb_palette.rainbow" = "Rainbow";
+"style.rgb_palette.pastel" = "Pastel";
+"style.rgb_palette.warm" = "Warm";
+
+/* Updates */
+"updates.sec.title" = "Updates";
+"updates.row.status" = "Status";
+"updates.row.check" = "Check for Updates";
+"updates.row.sileo" = "Open in Sileo";
+"updates.row.release" = "Open Release";
+"updates.status.idle" = "Not checked";
+"updates.status.checking" = "Checking…";
+"updates.status.up_to_date" = "Up to date";
+"updates.status.available" = "Available: %@";
+"updates.status.failed" = "Could not check";
+"updates.footer.auto" = "Checks the APT repository automatically once a day.";
+"updates.footer.checked" = "Last checked: %@";
+
+/* About links */
+"about.source" = "Source Code";
+"about.issue" = "Report an Issue";
+"about.license" = "License";
+"about.license.msg" = "Code and docs are licensed under the MIT License (© 2026 Wextikit). The iOs20sS name and logo are not covered by MIT. Bundled fonts Quicksand and Nunito are under SIL OFL 1.1.";
+"about.license.open" = "Open LICENSE on GitHub";
 
 "style.sec.fonts" = "Fonts";
 "style.font" = "Font";

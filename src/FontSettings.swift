@@ -152,6 +152,9 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
     private let store = FontStore()
     private let presets = FontPreset.allCases.filter { $0 != .custom }
     private static var cachedQuicksandBase: CGFont?
+    private static var cachedRoundedBase: CGFont?
+    private static var cachedSerifBase: CGFont?
+    private static var cachedMonoBase: CGFont?
     private static var cachedNunitoName: String?
     private static var bundledLoaded = false
     private var importedCGFont: CGFont?
@@ -167,6 +170,15 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
             Self.bundledLoaded = true
             if let provider = CGDataProvider(filename: "/var/jb/Library/iOs20sSFonts/Quicksand.ttf") {
                 Self.cachedQuicksandBase = CGFont(provider)
+            }
+            if let provider = CGDataProvider(filename: "/System/Library/Fonts/CoreUI/SFUIRounded.ttf") {
+                Self.cachedRoundedBase = CGFont(provider)
+            }
+            if let provider = CGDataProvider(filename: "/System/Library/Fonts/Core/NewYork.ttf") {
+                Self.cachedSerifBase = CGFont(provider)
+            }
+            if let provider = CGDataProvider(filename: "/System/Library/Fonts/Core/SFUIMono.ttf") {
+                Self.cachedMonoBase = CGFont(provider)
             }
             let nunitoURL = URL(fileURLWithPath: "/var/jb/Library/iOs20sSFonts/Nunito.ttf")
             if let provider = CGDataProvider(filename: nunitoURL.path), let font = CGFont(provider) {
@@ -184,11 +196,38 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
         switch preset {
         case .system:
             return .systemFont(ofSize: size)
-        case .rounded, .serif, .monospaced:
-            let base = UIFont.systemFont(ofSize: size).fontDescriptor
-            if let design = preset.design, let desc = base.withDesign(design) {
-                return UIFont(descriptor: desc, size: size)
+        case .rounded:
+            if let cg = Self.cachedRoundedBase {
+                let desc = CTFontDescriptorCreateWithAttributes([
+                    kCTFontVariationAttribute: [0x77676874: 400.0]
+                ] as CFDictionary)
+                return CTFontCreateWithGraphicsFont(cg, size, nil, desc) as UIFont
             }
+            let base = UIFont.systemFont(ofSize: size).fontDescriptor
+            if let desc = base.withDesign(.rounded) { return UIFont(descriptor: desc, size: size) }
+            return .systemFont(ofSize: size)
+        case .serif:
+            if let cg = Self.cachedSerifBase {
+                let desc = CTFontDescriptorCreateWithAttributes([
+                    kCTFontVariationAttribute: [
+                        0x77676874: 400.0,
+                        0x6F70737A: min(256.0, max(12.0, Double(size)))
+                    ]
+                ] as CFDictionary)
+                return CTFontCreateWithGraphicsFont(cg, size, nil, desc) as UIFont
+            }
+            let base = UIFont.systemFont(ofSize: size).fontDescriptor
+            if let desc = base.withDesign(.serif) { return UIFont(descriptor: desc, size: size) }
+            return .systemFont(ofSize: size)
+        case .monospaced:
+            if let cg = Self.cachedMonoBase {
+                let desc = CTFontDescriptorCreateWithAttributes([
+                    kCTFontVariationAttribute: [0x77676874: 400.0]
+                ] as CFDictionary)
+                return CTFontCreateWithGraphicsFont(cg, size, nil, desc) as UIFont
+            }
+            let base = UIFont.systemFont(ofSize: size).fontDescriptor
+            if let desc = base.withDesign(.monospaced) { return UIFont(descriptor: desc, size: size) }
             return .systemFont(ofSize: size)
         case .quicksand:
             guard let cg = Self.cachedQuicksandBase else { return .systemFont(ofSize: size) }
@@ -196,8 +235,10 @@ final class FontSettingsController: UITableViewController, UIDocumentPickerDeleg
                 kCTFontVariationAttribute: [0x77676874: 500.0]
             ]
             if let nunitoName = Self.cachedNunitoName {
+                let nunitoURL = URL(fileURLWithPath: "/var/jb/Library/iOs20sSFonts/Nunito.ttf")
                 let fbDesc = CTFontDescriptorCreateWithAttributes([
                     kCTFontNameAttribute: nunitoName,
+                    kCTFontURLAttribute: nunitoURL,
                     kCTFontVariationAttribute: [0x77676874: 500.0]
                 ] as CFDictionary)
                 attrs[kCTFontCascadeListAttribute] = [fbDesc]

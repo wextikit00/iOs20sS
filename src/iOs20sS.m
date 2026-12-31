@@ -83,6 +83,7 @@
 @property(nonatomic) NSMapTable<UILabel *, UIColor *> *appliedBatteryLabelColors;
 @property(nonatomic) NSMapTable<UIView *, NSNumber *> *hiddenBreadcrumbViews;
 @property(nonatomic) NSMapTable<UIView *, NSNumber *> *hiddenDuoNativeViews;
+@property(nonatomic) NSMapTable<UIView *, NSNumber *> *hiddenBatteryPercentViews;
 @property(nonatomic, weak) UILabel *carrier;
 @property(nonatomic, copy) NSString *originalCarrierText;
 @property(nonatomic, copy) NSAttributedString *originalCarrierAttributedText;
@@ -100,6 +101,7 @@
         _appliedBatteryLabelColors = [NSMapTable weakToStrongObjectsMapTable];
         _hiddenBreadcrumbViews = [NSMapTable weakToStrongObjectsMapTable];
         _hiddenDuoNativeViews = [NSMapTable weakToStrongObjectsMapTable];
+        _hiddenBatteryPercentViews = [NSMapTable weakToStrongObjectsMapTable];
     }
     return self;
 }
@@ -180,6 +182,20 @@ static double rgbSpeedInterval(void) {
     return isfinite(interval) ? fmin(0.30, fmax(0.04, interval)) : 0.12;
 }
 
+static UIColor *colorForRGBPhase(double phase) {
+    id raw = globalPreferences[@"RGBPalette"];
+    NSString *palette = [raw isKindOfClass:NSString.class] ? raw : @"rainbow";
+    if ([palette isEqualToString:@"pastel"]) {
+        return [UIColor colorWithHue:phase saturation:0.42 brightness:1.0 alpha:1.0];
+    }
+    if ([palette isEqualToString:@"warm"]) {
+        double t = 0.5 - 0.5 * cos(phase * 2.0 * M_PI);
+        double hue = fmod(-0.08 + 0.22 * t + 1.0, 1.0);
+        return [UIColor colorWithHue:hue saturation:0.85 brightness:1.0 alpha:1.0];
+    }
+    return [UIColor colorWithHue:phase saturation:0.84 brightness:1.0 alpha:1.0];
+}
+
 static UIColor *advanceRainbowColor(double interval) {
     CFTimeInterval now = CACurrentMediaTime();
     if (lastRGBTickTime <= 0.0) {
@@ -190,7 +206,7 @@ static UIColor *advanceRainbowColor(double interval) {
         rgbPhase = fmod(rgbPhase + dt / cycleDuration, 1.0);
     }
     lastRGBTickTime = now;
-    currentRainbowColor = [UIColor colorWithHue:rgbPhase saturation:0.84 brightness:1 alpha:1];
+    currentRainbowColor = colorForRGBPhase(rgbPhase);
     return currentRainbowColor;
 }
 
@@ -939,6 +955,7 @@ static void decorateBody(UIView *bar) {
     BOOL duoEnabled = [setting(@"DuoEnabled") boolValue];
     BOOL speedEnabled = [globalPreferences[@"ShowNetworkSpeed"] boolValue];
     BOOL duoHideNative = duoEnabled && [setting(@"DuoHideNative") boolValue];
+    BOOL hideBatteryPercent = enabled && [setting(@"BatteryHidePercent") boolValue];
     BOOL hideCrumbs = [globalPreferences[@"HideBreadcrumbs"] boolValue];
     if (!state && !enabled && !hideCrumbs && !duoEnabled && !speedEnabled) return;
     if (!state) {
@@ -948,6 +965,7 @@ static void decorateBody(UIView *bar) {
 
     if (!hideCrumbs) restoreHiddenMap(state.hiddenBreadcrumbViews);
     if (!duoHideNative) restoreHiddenMap(state.hiddenDuoNativeViews);
+    if (!hideBatteryPercent) restoreHiddenMap(state.hiddenBatteryPercentViews);
 
     [reusableUpdatedViews removeAllObjects];
     [reusableBatteryLabels removeAllObjects];
@@ -981,7 +999,11 @@ static void decorateBody(UIView *bar) {
             if (!enabled || !visible(view, foreground) || [updated containsObject:view]) continue;
             if (isCarrierLabel(identifier, view)) carrier = (UILabel *)view;
             if (isBatteryLabel(identifier, view)) {
-                [batteryLabels addObject:(UILabel *)view];
+                if (hideBatteryPercent) {
+                    saveAndHide(state.hiddenBatteryPercentViews, view);
+                } else {
+                    [batteryLabels addObject:(UILabel *)view];
+                }
                 continue;
             }
             NSString *key = iconKey(identifier, view);
@@ -1224,6 +1246,7 @@ static void reload(void) {
     activeBundleID = nil;
     activateBundle(activeBundleIdentifier());
     updateNetworkTimer();
+    currentRainbowColor = colorForRGBPhase(rgbPhase);
     if (rgbTimer && fabs(currentRGBInterval - rgbSpeedInterval()) >= 0.001) {
         startRGB();
     }

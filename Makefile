@@ -6,8 +6,8 @@ SWIFT_CLANG_RESOURCES ?= $(abspath $(dir $(SWIFT_FRONTEND))/../lib/swift/clang)
 BUILD := .build
 STAGE := $(BUILD)/stage
 ROOTLESS := $(STAGE)/var/jb
-PACKAGE := packages/com.meow.ios20ss_0.8.0_iphoneos-arm64.deb
-IPA := packages/iOs20sS-0.8.0.ipa
+PACKAGE := packages/com.meow.ios20ss_0.9.0_iphoneos-arm64.deb
+IPA := packages/iOs20sS-0.9.0.ipa
 CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wl,-dead_strip -Wall -Wextra -O2
 UI_FRAMEWORKS := -framework UIKit -framework Foundation -framework CoreGraphics
 SWIFT_LIBS := $(SDK)/usr/lib/swift
@@ -41,7 +41,7 @@ $(SWIFT_IOS_RESOURCES)/apinotes/%.apinotes: | $(BUILD)
 	curl -fsSL "$(SWIFT_APINOTES_URL)/$(@F)" -o "$@.tmp"
 	mv "$@.tmp" "$@"
 
-$(BUILD)/iOs20sSApp.o: src/App.swift src/L10n.swift src/SettingsHeader.swift src/FontSettings.swift src/AppSettings.swift src/InfoViewController.swift Makefile $(SWIFT_APINOTES) | $(BUILD)
+$(BUILD)/iOs20sSApp.o: src/App.swift src/AppTheme.swift src/L10n.swift src/UpdateChecker.swift src/SettingsHeader.swift src/FontSettings.swift src/AppSettings.swift src/InfoViewController.swift Makefile $(SWIFT_APINOTES) | $(BUILD)
 	mkdir -p "$(SWIFT_IOS_RESOURCES)"
 	ln -sfn "$(SWIFT_CLANG_RESOURCES)" "$(SWIFT_IOS_RESOURCES)/clang"
 	"$(SWIFT_FRONTEND)" -emit-object -parse-as-library -enable-objc-interop -O -module-name iOs20sS \
