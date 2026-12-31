@@ -13,56 +13,19 @@ A rootless tweak for iPhone 8 on iOS 16.7.4 with Dopamine. It customizes the sta
   <img src="assets/screenshots/theme.png" width="185" alt="Theme picker">
 </p>
 
-## What's new in 0.12.1
+## Overview
 
-- **Faster and lighter Ad Block:** the tweak no longer creates a probe `NSURLSession` in every injected process at startup. The `NSURLSession` hooks install lazily when an app actually creates its first session, so processes that never use networking pay nothing.
-- **Fewer Ad Block syscalls:** the enabled flag is cached for 250 ms instead of opening the file on every DNS lookup, and the hosts file is still mmap'd only on first use.
-- **Battery-friendly Control Center RGB:** the 60 fps display link now pauses when Control Center is closed and resumes on open, instead of waking every frame in the background.
-- **Less disk I/O in the app:** the companion app no longer rewrites the Ad Block flag file or reposts its Darwin notification on launch when the state is already correct.
+iOs20sS is a jailbreak tweak suite for iPhone 8 on iOS 16.7.4 (Dopamine rootless + ElleKit) with a companion Home Screen app for configuration. It is built for real SpringBoard/system hooks, not stock non-root features.
 
-## What's new in 0.12.0
-
-- **Ukrainian language:** the whole app, alerts, backup dates, and the language picker are now available in Українська. Choose it in Settings → Language or leave Language on System with Ukrainian set as the iPhone language. All six languages (English, Russian, Ukrainian, Polish, German, French) share the same 378 localized strings.
-- Ukrainian works with the bundled Cyrillic fonts: SF Rounded, New York, SF Mono, and Quicksand with Nunito fallback.
-- **Two new themes:** Teal and Monochrome join the existing eight accent colors (10 total). The theme picker now uses localized theme names, color swatches, and an adaptive neutral style for Monochrome.
-- Fixed the **On/Off** status label on the multiline Control Center Styling row so it stays vertically centered next to the chevron instead of drifting to the first line.
-- README refreshed for the current feature set and 0.12.0 install instructions.
-
-## What's new in 0.11.0
-
-- **System-wide Ad Block** in Tweaks → Ad Block. One switch blocks ads and trackers in apps and Safari without a respring. It uses a merged hosts list of 85,943 domains from AdAway's default sources: AdAway, StevenBlack Unified, and Pete Lowe's list (`assets/adblock-hosts.txt`, sources and licenses in `assets/ADBLOCK-SOURCES.txt`).
-- The blocker lives in a small separate tweak (`iOs20sSAdBlock.dylib`) that intercepts `getaddrinfo`, `gethostbyname`, `getaddrinfo_async_start`, and cancelled `NSURLSession` requests for blocked hosts, covering BSD sockets, `CFHost`, and `NSURLSession`/Safari network loads. It uses an mmap'd sorted list and checks the enabled flag on demand, so no respring is required to toggle it.
-- The switch state is synced to `/var/jb/Library/iOs20sSAdBlock/enabled` by the companion app and survives restarts and backups. Apps that use their own DNS-over-HTTPS resolver can still load ads.
-
-## What's new in 0.10.0
-
-- **Control Center styling** in Tweaks → Control Center Styling: accent color, swatches, and RGB cycling, a separate **Colored Icons** switch, module tint opacity (0–50%), and a diagonal shimmer with adjustable speed and strength. Changes apply live without respring.
-- **Smooth RGB:** Control Center colors animate on a 60 fps display link and only while Control Center is actually visible. Connectivity glyph accents, buttons, connectivity modules, sliders, and card tints follow the selected RGB Palette and RGB Speed.
-- **Connectivity contrast fix:** disabled buttons (Airplane Mode, Cellular, AirDrop, Personal Hotspot) now use a light/dark adaptive translucent circle so they no longer blend into the tinted module background. Active buttons use the accent color.
-- **Slider corners fixed:** brightness and volume fills now sit inside the original rounded material and follow its continuous corner radius at any level, including expanded sliders.
-- **Dialogs and cards:** tint and shimmer overlays are placed behind module content, so labels and icons stay readable. Disabling styling restores all original Control Center colors.
-
-## What's new in 0.9.0
-
-- **Update checker** in Settings → Updates: checks the public Sileo repository (`Packages`) automatically once a day, or on demand with **Check for Updates**. When a newer version is available, quick actions open it in **Sileo** or on GitHub Releases.
-- **About links** in Settings → About: Source Code, Report an Issue, and License (MIT + SIL OFL 1.1).
-- **Color themes** in Settings → Appearance: eight accent colors (Blue, Indigo, Purple, Pink, Red, Orange, Green, Mint). The chosen color applies to buttons, switches, sliders, icons, and the tab bar right away and is remembered between launches.
-- **Cyrillic-ready fonts:** Rounded, Serif, and Monospaced now load Apple's SF Rounded, New York, and SF Mono builds with full Russian support. Quicksand keeps Latin in Quicksand and renders Cyrillic with Nunito. Imported fonts without Cyrillic fall back to the system font automatically.
-- **New tweaks:** Hide Dock, Hide Battery Percentage, and a selectable Alarm Boost level (150%, 200%, or 300%).
-- **RGB Palette** in Style → Motion: choose between **Rainbow**, **Pastel**, and **Warm** with live preview and no respring.
-- Fixed the language switcher so the action sheet closes cleanly before rebuilding the interface.
-- Fixed truncated text in the Restore Backup row, the Tweaks status card, and the per-app Rename Icon row in longer languages.
-
-## What's new in 0.8.0
-
-- Interface languages: Русский, English, Polski, Deutsch, Français, or follow the system language. Change it in **Settings → Language**; the UI updates right away. Backup dates and confirmation dialogs use the selected language too.
-- **Author** row in Settings → About.
-- **RGB Speed** in Style → Motion: Slow, Normal, Fast, or a custom interval from 0.04 to 0.30 s. The preview animates live and no respring is needed.
-- **Home Screen presets** in Tweaks: **Clean** and **Minimal** apply a group of options at once.
-- **Apps** tab now shows only user-facing apps with their real icons, instead of system services.
-- **Backup restore and import** ask for confirmation and validate the file first (32 MB file limit, font data up to 16 MB). Exported backups now include the app version and export date; older backups still import.
-- **Quiet Hours** use a 24-hour time picker and show overnight windows explicitly.
-- **Info** tab shows SDK and platform build details and hides empty rows.
+- **Status bar:** toggle and style Wi-Fi, Cellular, VPN, Battery, Airplane Mode, Focus, Carrier, Rotation Lock, Alarm, Location, Bluetooth, AirPlay, Hotspot, and CarPlay indicators. Each supports color swatches, HEX/color picker, RGB cycling, custom images, scale, and X/Y offsets. Carrier can show custom text or a logo. A **Duo 3-in-1** indicator combines a battery ring, connectivity glyph, VPN dot, and optional battery percentage.
+- **Control Center:** accent color, RGB cycling, Colored Icons, module tint opacity, and adjustable diagonal shimmer. Brightness and volume fills follow the rounded slider material, and disabled connectivity buttons keep contrast against the tinted cards. The 60 fps RGB animation runs only while Control Center is visible.
+- **System-wide Ad Block:** blocks ads and trackers in apps and Safari without a respring using an 85,943-domain hosts list merged from AdAway, StevenBlack Unified, and Pete Lowe (`assets/adblock-hosts.txt`, sources in `assets/ADBLOCK-SOURCES.txt`). A separate tweak hooks BSD/DNS resolution and `NSURLSession` tasks.
+- **Home Screen and Lock Screen:** Clean and Minimal presets, Hide Home Bar, Hide Breadcrumbs, Hide App Labels, Hide Page Dots, Hide App Badges, Transparent Dock, Hide Dock, Transparent Folders, Disable Spotlight, Disable Today View, Disable App Library, Hide Unlock Prompt, and Double Tap to Wake.
+- **Notifications:** Disable Stack Dimming, Hide Background Blur, Hide Text When Locked, Auto-Clear on Open, Auto-Hide Banners, and banner icon style (hidden, circular, corner radius). Per-app Do Not Disturb and Quiet Hours include a chat keyword filter.
+- **Alarm and battery:** RGB Battery, Hide Battery Percentage, and Alarm Boost at 150%, 200%, or 300% with a soft limiter.
+- **Fonts and appearance:** System, Rounded, Serif, Monospaced, Quicksand (Nunito for Cyrillic), or imported TTF/OTF fonts with Cyrillic support. Ten accent themes including Teal and Monochrome. RGB Speed and RGB Palette (Rainbow, Pastel, Warm) with live preview.
+- **Per-app overrides:** status bar, icon rename, font, Do Not Disturb, Quiet Hours, app info/schemes, Cold Start, and Storage quick actions from the Home Screen icon menu.
+- **Utilities:** backup save/restore/export/import, automatic daily update check against the APT repository, info tab with build/device diagnostics, and six interface languages: English, Russian, Ukrainian, Polish, German, and French.
 
 ## Requirements
 
