@@ -6,8 +6,8 @@ SWIFT_CLANG_RESOURCES ?= $(abspath $(dir $(SWIFT_FRONTEND))/../lib/swift/clang)
 BUILD := .build
 STAGE := $(BUILD)/stage
 ROOTLESS := $(STAGE)/var/jb
-PACKAGE := packages/com.meow.ios20ss_0.12.2_iphoneos-arm64.deb
-IPA := packages/iOs20sS-0.12.2.ipa
+PACKAGE := packages/com.meow.ios20ss_0.12.3_iphoneos-arm64.deb
+IPA := packages/iOs20sS-0.12.3.ipa
 CFLAGS := -target arm64-apple-ios16.0 -isysroot "$(SDK)" -fobjc-arc -fuse-ld=lld -Wl,-dead_strip -Wall -Wextra -O2
 UI_FRAMEWORKS := -framework UIKit -framework Foundation -framework CoreGraphics
 SWIFT_LIBS := $(SDK)/usr/lib/swift
